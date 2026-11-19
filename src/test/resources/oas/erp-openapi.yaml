@@ -1,0 +1,43 @@
+# mock 게이트웨이의 erp-svc(Route 1001 · 1002 · 1003)와 비교하는 시험용 스펙
+openapi: 3.0.3
+info:
+  title: ERP Order API
+  version: 1.2.0
+servers:
+  - url: http://erp.internal/api/v1/erp
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      summary: 주문 목록 조회
+    post:
+      operationId: createOrder
+      summary: 주문 등록
+  /orders/{orderId}:
+    parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getOrder
+      summary: 주문 상세 조회
+    patch:
+      operationId: patchOrder
+      description: |
+        주문 일부 수정
+        (여러 줄 설명)
+  /orders/{orderId}/items:
+    get:
+      operationId: listOrderItems
+      summary: 주문 품목 목록
+  /invoices:
+    get:
+      operationId: listInvoices
+      summary: 송장 목록
+  /invoices/{invoiceId}:
+    delete:
+      operationId: deleteInvoice
+      summary: 송장 삭제
+  /shared:
+    $ref: './shared.yaml#/paths/~1shared'

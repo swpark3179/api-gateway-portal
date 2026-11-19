@@ -1,0 +1,55 @@
+# API Gateway 포털 — Docker swarm 배포 (docker stack deploy)
+#
+#   ./start.sh   배포·재배포 (.env 를 읽어 아래 ${...} 를 채운 뒤 docker stack deploy)
+#   ./kill.sh    중지 (docker stack rm)
+#
+# 이미지는 개발 PC 에서 Jib 으로 만들어 레지스트리에 올린다:
+#   .\gradle-local.ps1 jib -Pimage=<레지스트리>/<경로>/api-gateway-portal
+#
+# 비밀 정보(Knox 개인키, APISIX Admin 키, AI 키)는 이미지에 넣지 않는다.
+# 서버의 ${PORTAL_HOME}/config/application-server.yml 에 적고 컨테이너에 읽기 전용으로 붙인다.
+version: "3.8"
+
+services:
+  portal:
+    image: ${PORTAL_IMAGE}:${PORTAL_TAG}
+    environment:
+      SPRING_PROFILES_ACTIVE: server
+      TZ: Asia/Seoul
+    ports:
+      # host 모드: swarm 의 ingress(라우팅 메시)는 클라이언트 IP 를 바꿔 버려 Knox 의 verify-client-ip 가 실패한다.
+      # 포털이 뜬 노드의 포트로 직접 받는다 (앞단에 리버스 프록시를 두면 그 프록시가 X-Forwarded-For 를 넘겨야 한다).
+      - target: 8080
+        published: ${PORTAL_PORT}
+        protocol: tcp
+        mode: host
+    volumes:
+      # H2 파일 DB (사용자·역할그룹·권한·변경 이력) — 재배포해도 남아야 한다
+      - ${PORTAL_HOME}/data:/app/data
+      # 비밀 정보가 든 설정 파일 (컨테이너 작업 디렉터리 /app 의 ./config 를 Spring 이 자동으로 읽는다)
+      - ${PORTAL_HOME}/config/application-server.yml:/app/config/application-server.yml:ro
+    networks:
+      - apisix
+    deploy:
+      # H2 파일 DB 를 쓰므로 반드시 1개, 데이터 폴더가 있는 노드에 고정한다
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == ${PORTAL_NODE}
+      update_config:
+        order: stop-first
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+networks:
+  # APISIX 컨테이너가 붙어 있는 overlay 네트워크 — 컨테이너명(apisix-dev 등)으로 Admin/Control API 에 접속한다
+  apisix:
+    external: true
+    name: ${APISIX_NETWORK}

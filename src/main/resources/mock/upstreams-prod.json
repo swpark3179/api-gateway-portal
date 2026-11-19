@@ -1,0 +1,158 @@
+{
+  "total": 5,
+  "list": [
+    {
+      "key": "/apisix/upstreams/erp-up",
+      "value": {
+        "id": "erp-up",
+        "name": "ERP 수주 서버",
+        "desc": "ERP WAS 2대",
+        "type": "roundrobin",
+        "nodes": [
+          {
+            "host": "10.20.3.11",
+            "port": 8080,
+            "weight": 1
+          },
+          {
+            "host": "10.20.3.12",
+            "port": 8080,
+            "weight": 1
+          }
+        ],
+        "timeout": {
+          "connect": 6,
+          "send": 6,
+          "read": 10
+        },
+        "checks": {
+          "active": {
+            "type": "http",
+            "http_path": "/actuator/health",
+            "healthy": {
+              "interval": 5,
+              "successes": 2
+            },
+            "unhealthy": {
+              "interval": 5,
+              "http_failures": 3
+            }
+          }
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/upstreams/mes-up",
+      "value": {
+        "id": "mes-up",
+        "name": "MES 라인 서버",
+        "type": "least_conn",
+        "nodes": {
+          "10.30.1.21:9000": 1,
+          "10.30.1.22:9000": 1
+        },
+        "timeout": {
+          "connect": 3,
+          "send": 3,
+          "read": 3
+        },
+        "checks": {
+          "active": {
+            "type": "http",
+            "http_path": "/actuator/health",
+            "healthy": {
+              "interval": 5,
+              "successes": 2
+            },
+            "unhealthy": {
+              "interval": 5,
+              "http_failures": 3
+            }
+          },
+          "passive": {
+            "healthy": {
+              "http_statuses": [
+                200,
+                302
+              ],
+              "successes": 3
+            },
+            "unhealthy": {
+              "http_statuses": [
+                500,
+                502,
+                503
+              ],
+              "http_failures": 3
+            }
+          }
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/upstreams/hr-up",
+      "value": {
+        "id": "hr-up",
+        "name": "인사 서버",
+        "scheme": "https",
+        "nodes": [
+          {
+            "host": "10.40.2.5",
+            "port": 8443,
+            "weight": 1
+          }
+        ],
+        "tls": {
+          "client_cert": "-----BEGIN CERTIFICATE-----MOCK",
+          "client_key": "MOCK-TLS-KEY-must-not-leak"
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/upstreams/fin-up",
+      "value": {
+        "id": "fin-up",
+        "name": "재무 정산 서버",
+        "type": "chash",
+        "nodes": [
+          {
+            "host": "10.60.1.10",
+            "port": 8080,
+            "weight": 2
+          },
+          {
+            "host": "10.60.1.11",
+            "port": 8080,
+            "weight": 1
+          }
+        ],
+        "hash_on": "header",
+        "key": "X-Tenant",
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/upstreams/common-up",
+      "value": {
+        "id": "common-up",
+        "name": "공통 서버",
+        "nodes": [
+          {
+            "host": "10.10.0.5",
+            "port": 80,
+            "weight": 1
+          }
+        ],
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    }
+  ]
+}

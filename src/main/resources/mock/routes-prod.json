@@ -1,0 +1,159 @@
+{
+  "total": 7,
+  "list": [
+    {
+      "key": "/apisix/routes/1001",
+      "value": {
+        "id": "1001",
+        "name": "EP_ERP_ORDER_LIST",
+        "desc": "수주 목록 조회",
+        "uri": "/api/v1/erp/orders",
+        "methods": [
+          "GET"
+        ],
+        "plugins": {
+          "shi-auth": {
+            "allowed_groups": [
+              "ERP",
+              "ORDER"
+            ]
+          },
+          "proxy-rewrite": {
+            "uri": "/orders"
+          }
+        },
+        "service_id": "erp-svc",
+        "status": 1,
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/routes/1002",
+      "value": {
+        "id": "1002",
+        "name": "EP_ERP_ORDER_CREATE",
+        "desc": "수주 등록",
+        "uri": "/api/v1/erp/orders",
+        "methods": [
+          "POST"
+        ],
+        "plugins": {
+          "shi-auth": {
+            "allowed_groups": [
+              "ORDER"
+            ]
+          },
+          "proxy-rewrite": {
+            "uri": "/orders"
+          }
+        },
+        "service_id": "erp-svc",
+        "status": 1,
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/routes/1101",
+      "value": {
+        "id": "1101",
+        "name": "EP_MES_LINE_STATUS",
+        "uri": "/api/v1/mes/lines/*",
+        "methods": [
+          "GET"
+        ],
+        "plugins": {
+          "shi-auth": {
+            "allowed_groups": [
+              "MES"
+            ]
+          },
+          "shi-personal-auth": {}
+        },
+        "service_id": "mes-svc",
+        "status": 1,
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/routes/1301",
+      "value": {
+        "id": "1301",
+        "name": "EP_HR_EMPLOYEE",
+        "uri": "/api/v1/hr/employees",
+        "methods": [
+          "GET"
+        ],
+        "plugins": {
+          "shi-auth": {
+            "allowed_groups": [
+              "HR"
+            ]
+          },
+          "shi-personal-auth": {}
+        },
+        "service_id": "hr-svc",
+        "status": 1,
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/routes/1601",
+      "value": {
+        "id": "1601",
+        "name": "EP_PUBLIC_NOTICE",
+        "uri": "/api/v1/public/notices",
+        "methods": [
+          "GET"
+        ],
+        "service_id": "common-svc",
+        "status": 1,
+        "create_time": 1767225600,
+        "update_time": 1778803200,
+        "upstream_id": "common-up"
+      }
+    },
+    {
+      "key": "/apisix/routes/1701",
+      "value": {
+        "id": "1701",
+        "name": "EP_FIN_SETTLEMENT",
+        "uri": "/api/v1/fin/settlements",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "plugins": {
+          "shi-auth": {
+            "allowed_groups": [
+              "FIN"
+            ]
+          }
+        },
+        "service_id": "fin-svc",
+        "status": 1,
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/routes/9001",
+      "value": {
+        "id": "9001",
+        "name": "internal-healthcheck",
+        "uri": "/internal/health",
+        "methods": [
+          "GET"
+        ],
+        "service_id": "common-svc",
+        "status": 1,
+        "create_time": 1767225600,
+        "update_time": 1778803200,
+        "upstream_id": "common-up"
+      }
+    }
+  ]
+}

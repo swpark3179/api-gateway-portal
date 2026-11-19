@@ -1,0 +1,283 @@
+{
+  "total": 12,
+  "list": [
+    {
+      "key": "/apisix/consumers/erp_order_client",
+      "modifiedIndex": 101,
+      "createdIndex": 11,
+      "value": {
+        "id": "erp_order_client",
+        "username": "erp_order_client",
+        "desc": "ERP 수주 시스템 연동",
+        "plugins": {
+          "jwt-auth": {
+            "key": "erp-order",
+            "secret": "MOCK-SECRET-must-not-leak-01",
+            "exp": 86400,
+            "auth_groups": [
+              "ERP",
+              "ORDER"
+            ]
+          }
+        },
+        "labels": {
+          "name1": "김철수",
+          "dept1": "ERP파트",
+          "name2": "이영희",
+          "dept2": "수주파트"
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/consumers/mes_line_monitor",
+      "value": {
+        "id": "mes_line_monitor",
+        "username": "mes_line_monitor",
+        "desc": "MES 라인 모니터링",
+        "plugins": {
+          "jwt-auth": {
+            "key": "mes-line",
+            "secret": "MOCK-SECRET-must-not-leak-02",
+            "exp": 86400,
+            "auth_groups": [
+              "MES"
+            ]
+          },
+          "shi-personal-auth": {
+            "secret": "MOCK-PERSONAL-SECRET-must-not-leak"
+          }
+        },
+        "labels": {
+          "name1": "박민수",
+          "dept1": "생산정보파트"
+        },
+        "create_time": 1767312000,
+        "update_time": 1779148800
+      }
+    },
+    {
+      "key": "/apisix/consumers/plm_drawing_sync",
+      "value": {
+        "id": "plm_drawing_sync",
+        "username": "plm_drawing_sync",
+        "desc": "PLM 도면 동기화 배치",
+        "plugins": {
+          "jwt-auth": {
+            "key": "plm-sync",
+            "secret": "MOCK-SECRET-must-not-leak-03",
+            "exp": 86400,
+            "auth_groups": "PLM,DESIGN"
+          }
+        },
+        "create_time": 1768000000,
+        "update_time": 1768000000
+      }
+    },
+    {
+      "key": "/apisix/consumers/hr_portal",
+      "value": {
+        "id": "hr_portal",
+        "username": "hr_portal",
+        "desc": "인사 포털",
+        "plugins": {
+          "jwt-auth": {
+            "key": "hr-portal",
+            "secret": "MOCK-SECRET-must-not-leak-04",
+            "exp": 86400,
+            "auth-groups": [
+              "HR"
+            ]
+          }
+        },
+        "labels": {
+          "name1": "정수진",
+          "dept1": "인사시스템파트",
+          "name10": "최지훈",
+          "dept10": "인사운영",
+          "name2": "한상우",
+          "dept2": "보안파트"
+        },
+        "create_time": 1769000000,
+        "update_time": 1779500000
+      }
+    },
+    {
+      "key": "/apisix/consumers/scm_partner_gw",
+      "value": {
+        "id": "scm_partner_gw",
+        "username": "scm_partner_gw",
+        "desc": "협력사 SCM 게이트웨이",
+        "plugins": {
+          "jwt-auth": {
+            "key": "scm-partner",
+            "secret": "MOCK-SECRET-must-not-leak-05",
+            "exp": 86400,
+            "auth_groups": [
+              "SCM",
+              "PARTNER",
+              "ORDER"
+            ]
+          }
+        },
+        "create_time": 1769500000
+      }
+    },
+    {
+      "key": "/apisix/consumers/qa_inspection",
+      "value": {
+        "id": "qa_inspection",
+        "username": "qa_inspection",
+        "desc": "품질 검사 결과 등록",
+        "plugins": {
+          "jwt-auth": {
+            "key": "qa-insp",
+            "secret": "MOCK-SECRET-must-not-leak-06",
+            "exp": 86400
+          },
+          "shi-auth": {
+            "allowed_groups": [
+              "QA"
+            ]
+          }
+        },
+        "update_time": 1777000000
+      }
+    },
+    {
+      "key": "/apisix/consumers/legacy_batch",
+      "value": {
+        "id": "legacy_batch",
+        "username": "legacy_batch",
+        "desc": "",
+        "plugins": {
+          "key-auth": {
+            "key": "MOCK-KEYAUTH-must-not-leak"
+          }
+        },
+        "groups": [
+          "LEGACY"
+        ],
+        "create_time": 1760000000
+      }
+    },
+    {
+      "key": "/apisix/consumers/test_sandbox",
+      "value": {
+        "id": "test_sandbox",
+        "username": "test_sandbox",
+        "desc": "개발자 테스트용",
+        "plugins": {
+          "jwt-auth": {
+            "key": "sandbox",
+            "secret": "MOCK-SECRET-must-not-leak-08",
+            "exp": 86400,
+            "auth_groups": []
+          }
+        },
+        "labels": {
+          "name1": "홍길동",
+          "dept1": "모의개발팀"
+        },
+        "create_time": 1779000000,
+        "update_time": 1779600000
+      }
+    },
+    {
+      "key": "/apisix/consumers/fin_settlement",
+      "value": {
+        "id": "fin_settlement",
+        "username": "fin_settlement",
+        "desc": "재무 정산 연동",
+        "plugins": {
+          "jwt-auth": {
+            "key": "fin-settle",
+            "secret": "MOCK-SECRET-must-not-leak-09",
+            "exp": 86400,
+            "auth_groups": [
+              "FIN"
+            ]
+          }
+        },
+        "labels": {
+          "name1": "오세영",
+          "dept1": "재무시스템파트"
+        },
+        "create_time": 1770000000,
+        "update_time": 1776000000
+      }
+    },
+    {
+      "key": "/apisix/consumers/safety_iot",
+      "value": {
+        "id": "safety_iot",
+        "username": "safety_iot",
+        "desc": "안전 IoT 센서 수집",
+        "plugins": {
+          "jwt-auth": {
+            "key": "safety-iot",
+            "secret": "MOCK-SECRET-must-not-leak-10",
+            "exp": 86400,
+            "auth_groups": [
+              "SAFETY",
+              "MES"
+            ]
+          },
+          "shi-personal-auth": {}
+        },
+        "labels": {
+          "name1": "윤재호",
+          "dept1": "안전환경파트"
+        },
+        "create_time": 1771000000,
+        "update_time": 1779300000
+      }
+    },
+    {
+      "key": "/apisix/consumers/mobile_app",
+      "value": {
+        "id": "mobile_app",
+        "username": "mobile_app",
+        "desc": "임직원 모바일 앱",
+        "plugins": {
+          "jwt-auth": {
+            "key": "mobile",
+            "secret": "MOCK-SECRET-must-not-leak-11",
+            "exp": 86400,
+            "auth_groups": [
+              "HR",
+              "MOBILE"
+            ]
+          }
+        },
+        "labels": {
+          "name1": "강다은",
+          "dept1": "모바일파트"
+        },
+        "create_time": 1772000000,
+        "update_time": 1778000000
+      }
+    },
+    {
+      "key": "/apisix/consumers/dw_extract",
+      "value": {
+        "id": "dw_extract",
+        "username": "dw_extract",
+        "desc": "DW 추출 배치",
+        "plugins": {
+          "jwt-auth": {
+            "key": "dw",
+            "secret": "MOCK-SECRET-must-not-leak-12",
+            "exp": 86400,
+            "auth_groups": [
+              "DW"
+            ]
+          }
+        },
+        "create_time": 1773000000,
+        "update_time": 1773000000
+      }
+    }
+  ]
+}

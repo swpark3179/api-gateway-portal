@@ -1,0 +1,35 @@
+# Build
+build/
+out/
+.gradle/
+bin/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Local DB (H2 파일)
+data/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Secrets - Knox 개인키, APISIX Admin 키, FabriX(AI) 키는 절대 커밋하지 않는다
+config/application-local.yml
+deploy/config/application-server.yml
+deploy/.env
+config/*.local.yml
+*.pem
+*.key
+*.p8
+*.der
+.env
+
+# OS
+Thumbs.db
+.DS_Store

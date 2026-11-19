@@ -1,0 +1,150 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.11'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'com.google.cloud.tools.jib' version '3.5.4'
+}
+
+group = 'com.shi.apigw'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.flywaydb:flyway-core'
+    runtimeOnly 'com.h2database:h2'
+    // mock 프로필(가짜 Knox Agent)용 WebSocket
+    implementation 'org.springframework.boot:spring-boot-starter-websocket'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-parameters'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    systemProperty 'file.encoding', 'UTF-8'
+    testLogging {
+        events 'failed'
+        exceptionFormat = 'full'
+    }
+}
+
+// 실행 가능한 bootJar 하나만 만든다 (-plain.jar 생략)
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.named('bootRun') {
+    workingDir = rootDir
+    systemProperty 'file.encoding', 'UTF-8'
+}
+
+// ---------------------------------------------------------------------------------------------
+// 프론트엔드(frontend/, React + Vite) 빌드 → jar 의 static/ 에 포함
+//   건너뛰기: -PskipFrontend   (예: .\gradlew test -PskipFrontend)
+// node-gradle 플러그인은 Node 를 내려받으려 해서 사내망에서 실패하므로, PC 에 설치된 npm 을 직접 호출한다.
+// ---------------------------------------------------------------------------------------------
+def frontendDir = layout.projectDirectory.dir('frontend')
+def frontendOut = layout.buildDirectory.dir('frontend-dist')
+def isWindows = System.getProperty('os.name').toLowerCase().contains('windows')
+def npm = { List<String> args -> isWindows ? ['cmd', '/c', 'npm'] + args : ['npm'] + args }
+
+tasks.register('npmInstall', Exec) {
+    group = 'frontend'
+    workingDir = frontendDir
+    commandLine npm(['install', '--no-audit', '--no-fund'])
+    inputs.file(frontendDir.file('package.json'))
+    outputs.dir(frontendDir.dir('node_modules'))
+}
+
+tasks.register('npmBuild', Exec) {
+    group = 'frontend'
+    dependsOn 'npmInstall'
+    workingDir = frontendDir
+    commandLine npm(['run', 'build', '--', '--outDir', frontendOut.get().asFile.absolutePath, '--emptyOutDir'])
+    inputs.dir(frontendDir.dir('src'))
+    inputs.dir(frontendDir.dir('public'))
+    inputs.files(frontendDir.file('index.html'), frontendDir.file('vite.config.ts'), frontendDir.file('package.json'))
+    outputs.dir(frontendOut)
+}
+
+if (!project.hasProperty('skipFrontend')) {
+    tasks.named('processResources', ProcessResources) {
+        dependsOn 'npmBuild'
+        from(frontendOut) { into 'static' }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 서버 배포: Jib 로 컨테이너 이미지 생성 (Docker 데몬 불필요)
+//
+//   레지스트리로 push : gradle jib -Pimage=<레지스트리>/<경로>/api-gateway-portal
+//   로컬 Docker 로    : gradle jibDockerBuild
+//   tar 파일로        : gradle jibBuildTar        → build/jib-image.tar (서버에서 docker load -i)
+//
+//   -Pimage=...           이미지 이름 (환경변수 PORTAL_IMAGE 도 가능). 태그는 version 과 latest
+//   -PbaseImage=...       베이스 이미지 (기본 eclipse-temurin:21-jre). 사내 미러를 쓸 때 바꾼다
+//   -PallowInsecure=true  HTTP 레지스트리 허용
+//   레지스트리 인증       : 환경변수 REGISTRY_USERNAME / REGISTRY_PASSWORD (없으면 docker 자격 증명 사용)
+//
+// 컨테이너는 SPRING_PROFILES_ACTIVE=server 로 뜬다 (application-server.yml).
+// 비밀 정보(Knox 개인키, Admin 키)는 이미지에 넣지 않고 실행할 때 환경변수로 넣는다.
+// ---------------------------------------------------------------------------------------------
+def prop = { String name, String fallback -> providers.gradleProperty(name).getOrElse(fallback) }
+
+jib {
+    from {
+        image = prop('baseImage', 'eclipse-temurin:21-jre')
+    }
+    to {
+        image = providers.gradleProperty('image')
+                .orElse(providers.environmentVariable('PORTAL_IMAGE'))
+                .getOrElse('api-gateway-portal')
+        tags = [project.version.toString(), 'latest'] as Set
+        def registryUser = System.getenv('REGISTRY_USERNAME')
+        if (registryUser) {
+            auth {
+                username = registryUser
+                password = System.getenv('REGISTRY_PASSWORD')
+            }
+        }
+    }
+    container {
+        workingDirectory = '/app'
+        ports = ['8080']
+        volumes = ['/app/data']
+        jvmFlags = ['-Dfile.encoding=UTF-8', '-Duser.timezone=Asia/Seoul', '-XX:MaxRAMPercentage=75']
+        environment = [SPRING_PROFILES_ACTIVE: 'server', TZ: 'Asia/Seoul']
+        creationTime = 'USE_CURRENT_TIMESTAMP'
+        labels = ['org.opencontainers.image.title': 'api-gateway-portal',
+                  'org.opencontainers.image.version': project.version.toString()]
+    }
+    allowInsecureRegistries = prop('allowInsecure', 'false').toBoolean()
+}
+
+// 화면 없는 이미지가 나가지 않게 막는다
+tasks.matching { it.name in ['jib', 'jibDockerBuild', 'jibBuildTar'] }.configureEach {
+    doFirst {
+        if (project.hasProperty('skipFrontend')) {
+            throw new GradleException('-PskipFrontend 로는 이미지를 만들 수 없습니다 (화면이 빠집니다).')
+        }
+    }
+}

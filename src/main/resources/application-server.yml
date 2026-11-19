@@ -1,0 +1,48 @@
+# server 프로필: Jib 컨테이너 이미지가 기본으로 쓰는 서버 배포 설정 (SPRING_PROFILES_ACTIVE=server)
+#
+# 비밀 정보는 이미지에 넣지 않는다. 컨테이너를 띄울 때 환경변수로 넣는다.
+#   KNOX_SSO_PRIVATE_KEY   Knox 시스템 개인키 (Base64 PKCS#8)
+#   APISIX_ADMIN_KEY_DEV   개발 게이트웨이 Admin 키
+#   APISIX_ADMIN_KEY_PROD  운영 게이트웨이 Admin 키
+#   PORTAL_ADMINS          관리자 EPID 또는 Knox ID, 콤마 구분 (예: D190318051003C100036,hong.gildong)
+#   FABRIX_ENDPOINT_URL / FABRIX_CLIENT_KEY / FABRIX_OPENAPI_TOKEN   AI (FabriX) 키
+#   APISIX_DEV_HOST / APISIX_DEV_ADMIN_PORT / APISIX_DEV_CONTROL_PORT      개발 APISIX 컨테이너명·내부 포트
+#   APISIX_PROD_HOST / APISIX_PROD_ADMIN_PORT / APISIX_PROD_CONTROL_PORT   운영 APISIX 컨테이너명·내부 포트
+# 그 밖의 값도 Spring 환경변수 규칙으로 덮어쓸 수 있다 (예: PORTAL_GATEWAY_ENVS_DEV_BASE_URL).
+# 파일로 넣으려면 /app/config/application-server.yml 을 마운트한다 (작업 디렉터리 /app 의 ./config 를 자동으로 읽는다).
+#
+# DB(H2 파일)는 /app/data 에 생긴다 — 볼륨으로 마운트해야 재배포해도 사용자·권한이 남는다.
+
+server:
+  # 리버스 프록시(X-Forwarded-For) 뒤에서도 실제 클라이언트 IP 를 보게 한다 (verify-client-ip 에 필요)
+  forward-headers-strategy: native
+  shutdown: graceful
+
+knox:
+  sso:
+    # 서버 배포에서는 암호문 중계(재전송)를 막기 위해 켠다: EP_LOGINIP(사용자 PC IP) == 요청 IP
+    verify-client-ip: ${KNOX_SSO_VERIFY_CLIENT_IP:true}
+
+portal:
+  admins: ${PORTAL_ADMINS:}
+  gateway:
+    # 포털 컨테이너는 APISIX 컨테이너와 같은 Docker 네트워크에 붙여 **컨테이너명 + 내부 포트**로 접속한다.
+    # (docker network connect <네트워크> api-gateway-portal, 또는 compose 의 networks 에 같은 네트워크 지정)
+    # 여기 기본값을 실제 컨테이너명·포트로 바꾸거나, 실행할 때 환경변수로 넣는다.
+    #   Admin API 포트  : APISIX 3.x 기본 9180 (deployment.admin.admin_listen) — 컨테이너 안쪽 포트
+    #   Control API 포트: 기본 9090 (apisix.control) — 기본 설정은 127.0.0.1 에만 열리므로
+    #                    config.yaml 에서 apisix.control.ip 를 0.0.0.0 으로 열어야 다른 컨테이너에서 닿는다
+    #   Admin API 의 allow_admin 에 포털 컨테이너가 속한 네트워크 대역이 있어야 한다
+    envs:
+      dev:
+        host: ${APISIX_DEV_HOST:apisix-dev}
+        admin-port: ${APISIX_DEV_ADMIN_PORT:9180}
+        control-port: ${APISIX_DEV_CONTROL_PORT:9090}
+      prod:
+        host: ${APISIX_PROD_HOST:apisix-prod}
+        admin-port: ${APISIX_PROD_ADMIN_PORT:9180}
+        control-port: ${APISIX_PROD_CONTROL_PORT:9090}
+
+spring:
+  datasource:
+    url: jdbc:h2:file:/app/data/portal;AUTO_SERVER=FALSE

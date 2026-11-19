@@ -1,0 +1,175 @@
+{
+  "total": 10,
+  "list": [
+    {
+      "key": "/apisix/services/erp-svc",
+      "value": {
+        "id": "erp-svc",
+        "name": "ERP",
+        "desc": "ERP 수주·발주",
+        "upstream_id": "erp-up",
+        "plugins": {
+          "jwt-auth": {},
+          "shi-log": {
+            "key": "erp"
+          }
+        },
+        "labels": {
+          "spec_url": "http://erp.internal/v3/api-docs",
+          "name_prefix": "EP_ERP_"
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/services/mes-svc",
+      "value": {
+        "id": "mes-svc",
+        "name": "MES",
+        "upstream_id": "mes-up",
+        "plugins": {
+          "jwt-auth": {},
+          "shi-personal-auth": {},
+          "shi-log": {
+            "key": "mes"
+          }
+        },
+        "labels": {
+          "name_prefix": "EP_MES_"
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/services/plm-svc",
+      "value": {
+        "id": "plm-svc",
+        "name": "PLM",
+        "upstream_id": "plm-up",
+        "plugins": {
+          "jwt-auth": {}
+        },
+        "labels": {
+          "name_prefix": "EP_PLM_"
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/services/hr-svc",
+      "value": {
+        "id": "hr-svc",
+        "name": "인사",
+        "upstream_id": "hr-up",
+        "plugins": {
+          "jwt-auth": {},
+          "shi-personal-auth": {},
+          "shi-log": {
+            "key": "hr"
+          }
+        },
+        "labels": {
+          "spec_url": "http://hr.internal/openapi.json",
+          "name_prefix": "EP_HR_"
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/services/scm-svc",
+      "value": {
+        "id": "scm-svc",
+        "name": "협력사 SCM",
+        "upstream": {
+          "type": "roundrobin",
+          "nodes": {
+            "10.50.0.7:8080": 1
+          }
+        },
+        "plugins": {
+          "jwt-auth": {}
+        },
+        "labels": {
+          "name_prefix": "EP_SCM_"
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/services/qa-svc",
+      "value": {
+        "id": "qa-svc",
+        "name": "품질",
+        "upstream": {
+          "nodes": [
+            {
+              "host": "10.70.0.3",
+              "port": 8080,
+              "weight": 1
+            }
+          ]
+        },
+        "plugins": {
+          "jwt-auth": {}
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/services/fin-svc",
+      "value": {
+        "id": "fin-svc",
+        "name": "재무",
+        "upstream_id": "fin-up",
+        "plugins": {
+          "jwt-auth": {},
+          "shi-log": {
+            "key": "fin"
+          }
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/services/dw-svc",
+      "value": {
+        "id": "dw-svc",
+        "name": "DW",
+        "upstream_id": "dw-up",
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/services/common-svc",
+      "value": {
+        "id": "common-svc",
+        "name": "공통",
+        "desc": "Route 가 upstream 을 직접 지정",
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/services/unused-svc",
+      "value": {
+        "id": "unused-svc",
+        "name": "미사용 Service",
+        "desc": "Route 없음 — 삭제 가능",
+        "upstream_id": "unused-up",
+        "plugins": {
+          "jwt-auth": {}
+        },
+        "create_time": 1767225600,
+        "update_time": 1778803200
+      }
+    }
+  ]
+}

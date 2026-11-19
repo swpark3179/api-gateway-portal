@@ -1,0 +1,43 @@
+# ------------------------------------------------------------------------------
+# 실제 환경(local 프로필) 설정 템플릿
+#
+# 1) 이 파일을 같은 폴더에 application-local.yml 로 복사한다. (git 에 커밋되지 않음 - .gitignore)
+# 2) 아래 값을 채운다.
+# 3) 실행: .\run-local.ps1            (기본 프로필 local)
+#
+# Spring Boot 는 실행 위치의 ./config/application-{프로필}.yml 을 자동으로 읽는다.
+# 환경변수로 대신 넣어도 된다: KNOX_SSO_PRIVATE_KEY, APISIX_ADMIN_KEY_DEV, APISIX_ADMIN_KEY_PROD
+# ------------------------------------------------------------------------------
+
+portal:
+  # 관리자: EPID(EP_USERID) 권장. Knox ID(EP_LOGINID)도 된다. 둘 다 대소문자 무시
+  admins:
+    - YOUR_EPID
+  # AI (FabriX Chat API) — FabrixSample2 의 .env 와 같은 값
+  ai:
+    endpoint-url: https://nsds-api.fabrix-s.samsungsds.com/sds/trial/api-chat
+    client-key: PASTE_FABRIX_CLIENT_KEY_HERE
+    openapi-token: Bearer PASTE_FABRIX_OPENAPI_TOKEN_HERE
+    # default-model-id: 019a774a-c6ad-7518-b37c-d651c2696c66   # gpt-oss-120b
+    # complex-model-id: 019f23a1-46aa-7fa5-a6ab-391127fea7e6   # GLM 5.2
+  gateway:
+    envs:
+      dev:
+        # 주소는 application.yml 의 기본값(PC 에서 보는 외부 주소)을 쓴다. 다르면 여기서 덮어쓴다.
+        # host: 60.101.107.90
+        # admin-port: 9080
+        # control-port: 9090
+        # 기존 api-gateway-manager 의 Windows 자격 증명(api-gateway-manager / apisix-admin-token::dev) 값
+        admin-key: PASTE_DEV_ADMIN_KEY_HERE
+      prod:
+        # apisix-admin-token::prod 값
+        admin-key: PASTE_PROD_ADMIN_KEY_HERE
+
+knox:
+  sso:
+    # system-id: KCC60TRAY0109   # 다른 시스템 ID 를 쓸 경우에만 변경
+    # sso-login/config/application-local.yml 의 private-key 와 같은 값 (Base64 PKCS#8, PEM 도 허용)
+    private-key: >-
+      PASTE_BASE64_PKCS8_PRIVATE_KEY_HERE
+    # 서버에 배포해 사용자 PC 에서 접속할 때는 true 권장 (프록시 뒤라면 server.forward-headers-strategy: native 도 설정)
+    # verify-client-ip: true

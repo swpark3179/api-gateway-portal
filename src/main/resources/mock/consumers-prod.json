@@ -1,0 +1,151 @@
+{
+  "total": 6,
+  "list": [
+    {
+      "key": "/apisix/consumers/erp_order_client",
+      "value": {
+        "id": "erp_order_client",
+        "username": "erp_order_client",
+        "desc": "ERP 수주 시스템 연동",
+        "plugins": {
+          "jwt-auth": {
+            "key": "erp-order",
+            "secret": "MOCK-PROD-SECRET-must-not-leak-01",
+            "exp": 86400,
+            "auth_groups": [
+              "ERP",
+              "ORDER"
+            ]
+          }
+        },
+        "labels": {
+          "name1": "김철수",
+          "dept1": "ERP파트"
+        },
+        "create_time": 1767225600,
+        "update_time": 1777593600
+      }
+    },
+    {
+      "key": "/apisix/consumers/mes_line_monitor",
+      "value": {
+        "id": "mes_line_monitor",
+        "username": "mes_line_monitor",
+        "desc": "MES 라인 모니터링",
+        "plugins": {
+          "jwt-auth": {
+            "key": "mes-line",
+            "secret": "MOCK-PROD-SECRET-must-not-leak-02",
+            "exp": 86400,
+            "auth_groups": [
+              "MES"
+            ]
+          },
+          "shi-personal-auth": {
+            "secret": "MOCK-PROD-PERSONAL-SECRET-must-not-leak"
+          }
+        },
+        "labels": {
+          "name1": "박민수",
+          "dept1": "생산정보파트"
+        },
+        "create_time": 1767312000,
+        "update_time": 1778803200
+      }
+    },
+    {
+      "key": "/apisix/consumers/hr_portal",
+      "value": {
+        "id": "hr_portal",
+        "username": "hr_portal",
+        "desc": "인사 포털",
+        "plugins": {
+          "jwt-auth": {
+            "key": "hr-portal",
+            "secret": "MOCK-PROD-SECRET-must-not-leak-04",
+            "exp": 86400,
+            "auth_groups": [
+              "HR"
+            ]
+          }
+        },
+        "labels": {
+          "name1": "정수진",
+          "dept1": "인사시스템파트"
+        },
+        "create_time": 1769000000,
+        "update_time": 1776500000
+      }
+    },
+    {
+      "key": "/apisix/consumers/scm_partner_gw",
+      "value": {
+        "id": "scm_partner_gw",
+        "username": "scm_partner_gw",
+        "desc": "협력사 SCM 게이트웨이",
+        "plugins": {
+          "jwt-auth": {
+            "key": "scm-partner",
+            "secret": "MOCK-PROD-SECRET-must-not-leak-05",
+            "exp": 86400,
+            "auth_groups": [
+              "SCM",
+              "PARTNER"
+            ]
+          }
+        },
+        "create_time": 1769500000,
+        "update_time": 1775000000
+      }
+    },
+    {
+      "key": "/apisix/consumers/fin_settlement",
+      "value": {
+        "id": "fin_settlement",
+        "username": "fin_settlement",
+        "desc": "재무 정산 연동",
+        "plugins": {
+          "jwt-auth": {
+            "key": "fin-settle",
+            "secret": "MOCK-PROD-SECRET-must-not-leak-09",
+            "exp": 86400,
+            "auth_groups": [
+              "FIN"
+            ]
+          }
+        },
+        "labels": {
+          "name1": "오세영",
+          "dept1": "재무시스템파트"
+        },
+        "create_time": 1770000000,
+        "update_time": 1774000000
+      }
+    },
+    {
+      "key": "/apisix/consumers/mobile_app",
+      "value": {
+        "id": "mobile_app",
+        "username": "mobile_app",
+        "desc": "임직원 모바일 앱",
+        "plugins": {
+          "jwt-auth": {
+            "key": "mobile",
+            "secret": "MOCK-PROD-SECRET-must-not-leak-11",
+            "exp": 86400,
+            "auth_groups": [
+              "HR",
+              "MOBILE"
+            ]
+          }
+        },
+        "labels": {
+          "name1": "강다은",
+          "dept1": "모바일파트"
+        },
+        "create_time": 1772000000,
+        "update_time": 1777000000
+      }
+    }
+  ]
+}

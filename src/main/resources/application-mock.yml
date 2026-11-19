@@ -1,0 +1,67 @@
+# mock 프로필: 실제 Knox Agent / 개인키 / 게이트웨이 Admin 키 없이 전체 흐름을 시연한다.
+#   .\run-local.ps1 -Profile mock
+#   (또는) .\gradlew bootRun --args='--spring.profiles.active=mock'
+#
+# - 가짜 Knox Agent : ws://<host>/mock-knox-agent (기동할 때마다 메모리에서 RSA 키쌍 생성)
+# - 가짜 게이트웨이 : src/main/resources/mock/consumers-{dev,prod}.json 을 APISIX 응답처럼 돌려준다
+# - DB             : 메모리 H2 (재기동하면 초기화)
+#
+# 다른 사용자로 들어가 보려면 (일반 사용자 화면 확인):
+#   --knox.sso.mock.user-info.EP_LOGINID=kim.user --knox.sso.mock.user-info.EP_USERNAME=김사용
+spring:
+  datasource:
+    url: jdbc:h2:mem:portal;DB_CLOSE_DELAY=-1
+
+portal:
+  admins:
+    - mock.user
+  # FabriX 를 부르지 않는 가짜 AI
+  ai:
+    mock: true
+  # 시연용: 등록하지 않은 mock 사용자도 로그인할 수 있게 한다
+  require-registration: false
+  gateway:
+    envs:
+      # mock 게이트웨이는 키를 쓰지 않지만, 화면의 '설정됨' 표시를 위해 아무 값이나 둔다
+      dev:
+        admin-key: mock
+      prod:
+        admin-key: mock
+
+knox:
+  sso:
+    # '/' 로 시작하면 프론트가 현재 페이지 기준 ws(s)://<host>/mock-knox-agent 로 변환한다.
+    agent-url: /mock-knox-agent
+    mock:
+      # mock agent 가 암호화해서 돌려줄 가짜 사용자 정보 (값은 모두 가상의 데이터).
+      # EP_LOGINIP(접속한 클라이언트 IP)와 EP_LOGINTIMEFORMIS(서버 기동 시각)는 자동으로 채운다.
+      user-info:
+        EP_DEPTNAME_EN: "Mock Development Team"
+        EP_USERID: "M000000000000MOCK001"
+        EP_COMPNAME: "모의회사"
+        EP_DEPTNAME: "모의개발팀"
+        EP_LOCALE: "ko_KR"
+        EP_LOGINPOSITION: "00"
+        EP_COMPTEL: "+82-2-0000-0000"
+        EP_SABUN: "00000001"
+        EP_GLOBALPOSITION: "00"
+        EP_SECID: "0"
+        EP_GRDID: "G000"
+        EP_DEPTID: "D0000001"
+        EP_SUMMERTIMEYN: "N"
+        EP_COMPNAME_EN: "MOCK CORP"
+        EP_GRDNAME: "Mock Grade"
+        EP_ISBLUE: "N"
+        EP_SORGNAME_EN: ""
+        EP_LOGINID: "mock.user"
+        EP_SORGID: ""
+        EP_DCOMP: "0"
+        EP_GRDNAME_EN: "Mock Grade"
+        EP_PREFERREDLANGUAGE: "ko"
+        EP_USERNAME: "홍길동"
+        EP_MOBILE: "+82-10-0000-0000"
+        EP_COMPID: "C10"
+        EP_TIMEZONE: "GMT+9"
+        EP_SORGNAME: ""
+        EP_MAIL: "mock.user@example.com"
+        EP_USERNAME_EN: "Gildong Hong"
