@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
 import { useAuth, useMe } from "../auth/AuthContext";
 import AiAssistant from "./AiAssistant";
-import { IconConsumer, IconGroup, IconHistory, IconLayers, IconLogout, IconRoute, IconServer, IconShield, IconSparkle, IconUsers } from "./Icons";
+import { IconConsumer, IconDatabase, IconGroup, IconHistory, IconLayers, IconLogout, IconRoute, IconServer, IconShield, IconSparkle, IconUsers } from "./Icons";
 
 function Item({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
   return (
@@ -69,6 +69,7 @@ export default function Layout() {
             <Item to="/admin/users" icon={<IconUsers />} label="사용자" />
             <Item to="/admin/groups" icon={<IconGroup />} label="역할그룹" />
             <Item to="/admin/audit" icon={<IconHistory />} label="변경 이력" />
+            <Item to="/admin/backups" icon={<IconDatabase />} label="DB 백업" />
           </>
         )}
       </nav>

@@ -6,16 +6,20 @@
 #   APISIX_ADMIN_KEY_PROD  운영 게이트웨이 Admin 키
 #   PORTAL_ADMINS          관리자 EPID 또는 Knox ID, 콤마 구분 (예: D190318051003C100036,hong.gildong)
 #   FABRIX_ENDPOINT_URL / FABRIX_CLIENT_KEY / FABRIX_OPENAPI_TOKEN   AI (FabriX) 키
-#   APISIX_DEV_HOST / APISIX_DEV_ADMIN_PORT / APISIX_DEV_CONTROL_PORT      개발 APISIX 컨테이너명·내부 포트
-#   APISIX_PROD_HOST / APISIX_PROD_ADMIN_PORT / APISIX_PROD_CONTROL_PORT   운영 APISIX 컨테이너명·내부 포트
+#   APISIX_DEV_HOST / APISIX_DEV_ADMIN_PORT / APISIX_DEV_CONTROL_PORT      개발 APISIX 컨테이너명 · 컨테이너 안쪽 포트
+#   APISIX_PROD_HOST / APISIX_PROD_ADMIN_PORT / APISIX_PROD_CONTROL_PORT   운영 APISIX 컨테이너명 · 컨테이너 안쪽 포트
+#   (포털 '서버'가 부르는 주소 — 사용자 PC 는 APISIX 에 접속하지 않는다)
 # 그 밖의 값도 Spring 환경변수 규칙으로 덮어쓸 수 있다 (예: PORTAL_GATEWAY_ENVS_DEV_BASE_URL).
 # 파일로 넣으려면 /app/config/application-server.yml 을 마운트한다 (작업 디렉터리 /app 의 ./config 를 자동으로 읽는다).
 #
-# DB(H2 파일)는 /app/data 에 생긴다 — 볼륨으로 마운트해야 재배포해도 사용자·권한이 남는다.
+# DB(H2 파일)는 /app/data/portal.mv.db 에 생긴다 — 호스트 폴더를 마운트해야 컨테이너를 지웠다 다시 띄워도 남는다
+# (deploy/docker-compose.yml 은 ${PORTAL_HOME}/data 를 붙인다).
 
 server:
   # 리버스 프록시(X-Forwarded-For) 뒤에서도 실제 클라이언트 IP 를 보게 한다 (verify-client-ip 에 필요)
   forward-headers-strategy: native
+  # SIGTERM 을 받으면 처리 중인 요청을 마치고 DB 를 닫은 뒤 끝난다
+  # (docker-compose.yml 의 stop_grace_period 40s 안에 끝나도록 단계별 20초)
   shutdown: graceful
 
 knox:
@@ -25,24 +29,17 @@ knox:
 
 portal:
   admins: ${PORTAL_ADMINS:}
-  gateway:
-    # 포털 컨테이너는 APISIX 컨테이너와 같은 Docker 네트워크에 붙여 **컨테이너명 + 내부 포트**로 접속한다.
-    # (docker network connect <네트워크> api-gateway-portal, 또는 compose 의 networks 에 같은 네트워크 지정)
-    # 여기 기본값을 실제 컨테이너명·포트로 바꾸거나, 실행할 때 환경변수로 넣는다.
-    #   Admin API 포트  : APISIX 3.x 기본 9180 (deployment.admin.admin_listen) — 컨테이너 안쪽 포트
-    #   Control API 포트: 기본 9090 (apisix.control) — 기본 설정은 127.0.0.1 에만 열리므로
-    #                    config.yaml 에서 apisix.control.ip 를 0.0.0.0 으로 열어야 다른 컨테이너에서 닿는다
-    #   Admin API 의 allow_admin 에 포털 컨테이너가 속한 네트워크 대역이 있어야 한다
-    envs:
-      dev:
-        host: ${APISIX_DEV_HOST:apisix-dev}
-        admin-port: ${APISIX_DEV_ADMIN_PORT:9180}
-        control-port: ${APISIX_DEV_CONTROL_PORT:9090}
-      prod:
-        host: ${APISIX_PROD_HOST:apisix-prod}
-        admin-port: ${APISIX_PROD_ADMIN_PORT:9180}
-        control-port: ${APISIX_PROD_CONTROL_PORT:9090}
+  # DB 백업 폴더 — docker-compose 가 호스트 ${PORTAL_HOME}/backup 을 붙인다 (DB 와 다른 폴더)
+  backup:
+    dir: /app/backup
+  # 게이트웨이 주소는 application.yml 의 portal.gateway.envs (포털 서버 → APISIX 컨테이너 주소) 를 쓴다.
+  # 실제 컨테이너명 · 포트는 마운트한 config/application-server.yml 이나 환경변수(APISIX_DEV_HOST 등)로 넣는다.
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
-    url: jdbc:h2:file:/app/data/portal;AUTO_SERVER=FALSE
+    # WRITE_DELAY=0      : 커밋을 바로 디스크에 쓴다. 기본값(500ms 모아 쓰기)이면 저장 직후 컨테이너가 강제 종료될 때
+    #                      (stop_grace_period 초과 · OOM · 서버 재부팅) 방금 저장한 사용자 · 권한이 사라진다 — 실제로 재현됨.
+    # DB_CLOSE_ON_EXIT=FALSE : JVM 종료 훅이 아니라 Spring 이 커넥션 풀을 닫을 때 DB 를 닫는다 (종료 순서가 꼬이지 않게)
+    url: jdbc:h2:file:/app/data/portal;AUTO_SERVER=FALSE;WRITE_DELAY=0;DB_CLOSE_ON_EXIT=FALSE

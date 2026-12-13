@@ -12,7 +12,7 @@ public class SpaForwardController {
 
     @GetMapping({"/login", "/consumers", "/consumers/{env}/{username}", "/routes", "/routes/import", "/routes/{env}/{id}",
             "/services", "/services/{env}/{id}", "/upstreams", "/upstreams/{env}/{id}", "/me", "/faq",
-            "/admin", "/admin/users", "/admin/groups", "/admin/audit"})
+            "/admin", "/admin/users", "/admin/groups", "/admin/audit", "/admin/backups"})
     public String forward() {
         return "forward:/index.html";
     }

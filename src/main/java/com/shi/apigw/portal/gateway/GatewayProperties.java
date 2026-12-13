@@ -39,8 +39,9 @@ public record GatewayProperties(
     /**
      * 게이트웨이 하나의 접속 정보.
      *
-     * <p>주소는 <b>호스트 + 포트</b>로 적는다. 서버(Docker)에서는 같은 네트워크의 <b>컨테이너명 + 내부 포트</b>,
-     * 로컬 PC 에서는 게이트웨이 서버 IP + 외부 포트를 넣는다.
+     * <p>주소는 <b>포털 서버(백엔드)가 APISIX 를 부르는 주소</b>다 — 브라우저(사용자 PC)는 APISIX 에 직접 접속하지 않는다.
+     * <b>호스트 + 포트</b>로 적는다. 서버(Docker)에서는 같은 네트워크의 <b>컨테이너명 + 컨테이너 안쪽 포트</b>
+     * (예: api-gateway:9080), 포털을 PC 에서 띄워 개발할 때만 그 PC 에서 닿는 게이트웨이 서버 IP + 공개 포트를 넣는다.
      * <pre>
      *   Admin API   = {scheme}://{host}:{adminPort}/apisix/admin     (X-API-KEY 필요)
      *   Control API = {scheme}://{host}:{controlPort}/v1/...          (인증 없음 — 헬스체크 상태 등)
@@ -50,8 +51,8 @@ public record GatewayProperties(
      *
      * @param label       화면 표시 이름 (개발/운영)
      * @param scheme      http 또는 https (기본 http)
-     * @param host        게이트웨이 호스트 — 서버에서는 APISIX 컨테이너명 (예: apisix-dev)
-     * @param adminPort   Admin API 포트 (APISIX 3.x 기본 9180)
+     * @param host        게이트웨이 호스트 — 서버에서는 APISIX 컨테이너명 · 서비스명 (예: api-gateway-dev)
+     * @param adminPort   Admin API 포트 — 컨테이너 안쪽 포트 (APISIX 3.x 기본 9180, Admin 을 9080 에 열었으면 9080)
      * @param controlPort Control API 포트 (기본 9090). 비우면 Control API 를 쓰지 않는다
      * @param baseUrl     Admin API 주소를 통째로 지정 (선택, host/adminPort 보다 우선)
      * @param controlUrl  Control API 주소를 통째로 지정 (선택, host/controlPort 보다 우선)

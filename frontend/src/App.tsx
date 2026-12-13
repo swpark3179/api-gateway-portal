@@ -17,6 +17,7 @@ import ServicesScreen from "./screens/ServicesScreen";
 import UpstreamDetailScreen from "./screens/UpstreamDetailScreen";
 import UpstreamsScreen from "./screens/UpstreamsScreen";
 import AuditScreen from "./screens/admin/AuditScreen";
+import BackupScreen from "./screens/admin/BackupScreen";
 import GroupsScreen from "./screens/admin/GroupsScreen";
 import UsersScreen from "./screens/admin/UsersScreen";
 
@@ -80,6 +81,7 @@ export default function App() {
               <Route path="/admin/users" element={<RequireAdmin><UsersScreen /></RequireAdmin>} />
               <Route path="/admin/groups" element={<RequireAdmin><GroupsScreen /></RequireAdmin>} />
               <Route path="/admin/audit" element={<RequireAdmin><AuditScreen /></RequireAdmin>} />
+              <Route path="/admin/backups" element={<RequireAdmin><BackupScreen /></RequireAdmin>} />
               <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
             </Route>
             <Route path="*" element={<Navigate to="/consumers" replace />} />

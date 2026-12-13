@@ -43,7 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** AI — 상태, SSE 스트림, 첨부 권한 · 비밀값 가림, 대화 검사 (mock 프로필의 가짜 AI) */
 @SpringBootTest
-@AutoConfigureMockMvc
+// SSE 는 다른 스레드가 응답을 쓰므로, 결과를 출력용으로 훑는 MockMvc 핸들러와 경합한다(ConcurrentModificationException) — 출력을 끈다
+@AutoConfigureMockMvc(print = org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint.NONE)
 @ActiveProfiles("mock")
 @Transactional
 class AiApiTest {

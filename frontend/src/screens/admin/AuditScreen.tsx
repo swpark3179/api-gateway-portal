@@ -31,6 +31,10 @@ const ACTIONS: Record<string, string> = {
   FAQ_CREATE: "AI FAQ 등록",
   FAQ_UPDATE: "AI FAQ 수정",
   FAQ_DELETE: "AI FAQ 삭제",
+  DB_BACKUP: "DB 백업",
+  DB_BACKUP_DELETE: "DB 백업 삭제",
+  DB_RESTORE: "DB 복원",
+  DB_RESTORE_FAILED: "DB 복원 실패",
 };
 
 export default function AuditScreen() {

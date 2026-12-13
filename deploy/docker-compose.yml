@@ -23,15 +23,20 @@ services:
         published: ${PORTAL_PORT}
         protocol: tcp
         mode: host
+    # 중지(kill.sh · 재배포) 때 SIGTERM 후 이만큼 기다렸다가 강제 종료한다 — 포털이 요청을 마치고 DB 를 닫을 시간 (기본 10s)
+    stop_grace_period: 40s
     volumes:
-      # H2 파일 DB (사용자·역할그룹·권한·변경 이력) — 재배포해도 남아야 한다
+      # H2 파일 DB (사용자 · 역할그룹 · 권한 · 변경 이력 · AI FAQ) — 호스트 폴더라서 kill.sh / start.sh / 재배포 / 노드 재부팅에도 남는다.
+      # 지워지는 경우: 이 폴더를 지우거나, PORTAL_HOME · PORTAL_NODE 를 바꿔 다른 폴더 · 다른 노드를 보게 할 때
       - ${PORTAL_HOME}/data:/app/data
+      # DB 백업 (관리 > DB 백업 · 매일 자동 · 업그레이드 직전 · 복원 직전). 복원은 ./restore.sh
+      - ${PORTAL_HOME}/backup:/app/backup
       # 비밀 정보가 든 설정 파일 (컨테이너 작업 디렉터리 /app 의 ./config 를 Spring 이 자동으로 읽는다)
       - ${PORTAL_HOME}/config/application-server.yml:/app/config/application-server.yml:ro
     networks:
       - apisix
     deploy:
-      # H2 파일 DB 를 쓰므로 반드시 1개, 데이터 폴더가 있는 노드에 고정한다
+      # H2 파일 DB 를 쓰므로 반드시 1개, 데이터 폴더가 있는 노드에 고정한다 (다른 노드에 뜨면 빈 DB 로 시작한다)
       replicas: 1
       placement:
         constraints:
@@ -49,7 +54,8 @@ services:
         max-file: "5"
 
 networks:
-  # APISIX 컨테이너가 붙어 있는 overlay 네트워크 — 컨테이너명(apisix-dev 등)으로 Admin/Control API 에 접속한다
+  # APISIX 컨테이너가 붙어 있는 overlay 네트워크 — 포털 '서버'가 컨테이너명(api-gateway-dev 등) + 안쪽 포트로 Admin/Control API 를 부른다
+  # (사용자 PC 는 APISIX 에 접속하지 않으므로 PC → APISIX 방화벽은 필요 없다)
   apisix:
     external: true
     name: ${APISIX_NETWORK}

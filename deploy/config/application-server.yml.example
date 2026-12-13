@@ -28,18 +28,22 @@ portal:
 
   gateway:
     envs:
-      # 포털과 같은 overlay 네트워크(.env 의 APISIX_NETWORK)에 있는 APISIX 의 이름과 컨테이너 안쪽 포트.
+      # 포털 '서버(컨테이너)'가 APISIX 를 부르는 주소 — 사용자 PC 는 APISIX 에 직접 접속하지 않는다.
+      # 포털과 같은 overlay 네트워크(.env 의 APISIX_NETWORK)에 있는 APISIX 의 이름과 '컨테이너 안쪽' 포트를 적는다 (예: http://api-gateway:9080).
       #   APISIX 가 swarm 서비스면 서비스 이름(<스택>_<서비스> 또는 그 스택 compose 의 서비스 이름),
       #   attachable 네트워크에 붙인 일반 컨테이너면 컨테이너명.
-      # 확인: docker exec <포털 컨테이너> getent hosts apisix-dev
+      #   포트는 호스트에 공개한 포트가 아니라 컨테이너 안쪽 포트 (deployment.admin.admin_listen — 3.x 기본 9180, Admin 을 9080 에 열었으면 9080)
+      # 확인: docker exec <포털 컨테이너> getent hosts api-gateway-dev
+      # 운영 APISIX 가 다른 서버라 같은 Docker 네트워크가 아니면: host 에 운영 서버 IP, admin-port 에 그 서버가 공개한 포트
+      #   (이때는 포털 서버 → 운영 서버 방화벽 · allow_admin 이 필요하다. 사용자 PC 방화벽은 여전히 필요 없다)
       dev:
-        host: apisix-dev
-        admin-port: 9180      # deployment.admin.admin_listen
+        host: api-gateway-dev
+        admin-port: 9080      # 컨테이너 안쪽 Admin API 포트
         control-port: 9090    # apisix.control (0.0.0.0 으로 열어야 다른 컨테이너에서 닿는다)
         admin-key: PASTE_DEV_ADMIN_KEY_HERE
       prod:
-        host: apisix-prod
-        admin-port: 9180
+        host: api-gateway-prod
+        admin-port: 9080
         control-port: 9090
         admin-key: PASTE_PROD_ADMIN_KEY_HERE
 

@@ -8,8 +8,9 @@ bin/
 frontend/node_modules/
 frontend/dist/
 
-# Local DB (H2 파일)
+# Local DB (H2 파일) · DB 백업
 data/
+backup/
 
 # IDE
 .idea/

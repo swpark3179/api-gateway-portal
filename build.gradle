@@ -130,7 +130,7 @@ jib {
     container {
         workingDirectory = '/app'
         ports = ['8080']
-        volumes = ['/app/data']
+        volumes = ['/app/data', '/app/backup']
         jvmFlags = ['-Dfile.encoding=UTF-8', '-Duser.timezone=Asia/Seoul', '-XX:MaxRAMPercentage=75']
         environment = [SPRING_PROFILES_ACTIVE: 'server', TZ: 'Asia/Seoul']
         creationTime = 'USE_CURRENT_TIMESTAMP'

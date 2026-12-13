@@ -22,14 +22,19 @@ portal:
     # complex-model-id: 019f23a1-46aa-7fa5-a6ab-391127fea7e6   # GLM 5.2
   gateway:
     envs:
+      # 포털을 '이 PC'에서 띄워 개발할 때만 쓰는 주소 — 이 PC 가 포털 서버 역할을 하므로 이 PC 에서 닿는 주소를 적는다.
+      # (이 PC → APISIX Admin API 방화벽 · allow_admin 이 필요하다. 서버 배포에서는 쓰지 않고, 일반 사용자 PC 와도 무관하다)
+      # application.yml 의 기본값은 서버(Docker)용 컨테이너 주소다.
       dev:
-        # 주소는 application.yml 의 기본값(PC 에서 보는 외부 주소)을 쓴다. 다르면 여기서 덮어쓴다.
-        # host: 60.101.107.90
-        # admin-port: 9080
-        # control-port: 9090
+        host: 60.101.107.90
+        admin-port: 9080
+        control-port: 9090
         # 기존 api-gateway-manager 의 Windows 자격 증명(api-gateway-manager / apisix-admin-token::dev) 값
         admin-key: PASTE_DEV_ADMIN_KEY_HERE
       prod:
+        host: 60.101.207.91
+        admin-port: 7096
+        control-port: 9090
         # apisix-admin-token::prod 값
         admin-key: PASTE_PROD_ADMIN_KEY_HERE
 

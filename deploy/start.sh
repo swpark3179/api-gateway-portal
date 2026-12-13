@@ -34,6 +34,16 @@ if ! docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -q acti
   exit 1
 fi
 
+# 설정 파일과 DB 폴더는 '이 서버'의 $PORTAL_HOME 을 본다. 컨테이너는 PORTAL_NODE 에 뜨므로 같은 노드에서 실행해야 한다
+# (다른 노드에서 실행하면 그 노드에는 폴더가 없어 기동에 실패하거나, 빈 DB 로 시작한다)
+this_node=$(docker info --format '{{.Name}}' 2>/dev/null || hostname)
+if [ "$this_node" != "$PORTAL_NODE" ]; then
+  echo "[오류] 이 서버($this_node)는 PORTAL_NODE($PORTAL_NODE)가 아닙니다." >&2
+  echo "       DB(\$PORTAL_HOME/data)와 설정 파일이 있는 $PORTAL_NODE 에서 start.sh 를 실행하세요." >&2
+  echo "       (노드를 옮기려면 kill.sh 후 \$PORTAL_HOME 폴더를 통째로 새 노드에 복사하고 PORTAL_NODE 를 바꾼다)" >&2
+  exit 1
+fi
+
 CONFIG="$PORTAL_HOME/config/application-server.yml"
 if [ ! -f "$CONFIG" ]; then
   echo "[오류] 설정 파일이 없습니다: $CONFIG" >&2
@@ -44,7 +54,16 @@ if grep -q "PASTE_" "$CONFIG"; then
   echo "[경고] $CONFIG 에 아직 채우지 않은 값이 있습니다:" >&2
   grep -n "PASTE_" "$CONFIG" | sed 's/:.*PASTE_/: PASTE_/' >&2
 fi
-mkdir -p "$PORTAL_HOME/data"
+mkdir -p "$PORTAL_HOME/data" "$PORTAL_HOME/backup"
+if [ ! -w "$PORTAL_HOME/data" ]; then
+  echo "[오류] DB 폴더에 쓸 수 없습니다: $PORTAL_HOME/data" >&2
+  exit 1
+fi
+if [ -f "$PORTAL_HOME/data/portal.mv.db" ]; then
+  echo "DB: 기존 파일을 그대로 씁니다 — $(ls -l "$PORTAL_HOME/data/portal.mv.db" | awk '{print $5" bytes, "$6" "$7" "$8}')"
+else
+  echo "DB: $PORTAL_HOME/data 에 새로 만듭니다 (처음 기동)."
+fi
 
 driver=$(docker network inspect -f '{{.Driver}}' "$APISIX_NETWORK" 2>/dev/null || true)
 if [ -z "$driver" ]; then

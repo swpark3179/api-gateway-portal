@@ -49,10 +49,13 @@ public class HttpApisixGateway implements ApisixGateway {
         for (GatewayEnv env : GatewayEnv.values()) {
             GatewayProperties.EnvConfig c = properties.env(env);
             if (c == null || !c.configured()) {
-                log.warn("게이트웨이 [{}] 설정이 비어 있습니다 (portal.gateway.envs.{}.host · admin-port · admin-key). "
-                        + "이 환경은 조회되지 않습니다.", env.key(), env.key());
+                log.warn("게이트웨이 [{}] 포털 서버 → {} · adminKey {} — 설정이 비어 있어 이 환경은 조회되지 않습니다 "
+                                + "(portal.gateway.envs.{}.host · admin-port · admin-key).", env.key(),
+                        c == null || c.adminBase() == null ? "주소 없음" : c.adminBase(),
+                        c == null || c.adminKey() == null || c.adminKey().isBlank() ? "없음" : "있음", env.key());
             } else {
-                log.info("게이트웨이 [{}] {}", env.key(), c);
+                log.info("게이트웨이 [{}] 포털 서버 → {} (Control {}) · adminKey {}", env.key(), c.adminBase(),
+                        c.controlBase() == null ? "없음" : c.controlBase(), c.adminKey() == null || c.adminKey().isBlank() ? "없음" : "있음");
             }
         }
     }

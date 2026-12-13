@@ -22,6 +22,7 @@
 | 토큰 재발급 (jwt-auth secret 교체 → 기존 토큰 무효) | 토큰 재발급 권한 |
 | 내 권한 확인 | 로그인한 전체 사용자 |
 | 사용자 등록·삭제, 역할그룹 생성·멤버 지정, 권한 부여 (기능 × 개발/운영) | 관리자 |
+| DB 백업 (지금 백업 · 매일 자동 · 업그레이드 직전 자동, 목록 · 받기 · 삭제) / 복원은 서버의 `restore.sh` | 관리자 |
 | 변경 이력 (권한 변경 + Consumer 변경) | 관리자 |
 
 - 관리자는 **설정 `portal.admins`에 적은 사람**만 될 수 있습니다. 항목마다 EPID(권장) 또는 Knox ID를 적습니다 (대소문자 무시). 관리자는 모든 권한을 가집니다.
@@ -247,22 +248,30 @@ PATH에 gradle이 있고 환경변수가 잡혀 있으면 `gradle bootRun`, `gra
 
 ### 게이트웨이 접속 주소
 
-`application.yml`의 `portal.gateway.envs.<dev|prod>`에 **호스트 + 포트**로 적습니다.
+**APISIX 를 부르는 것은 포털 서버(백엔드)입니다.** 브라우저(사용자 PC)는 포털의 `/api/**` 만 부르고 APISIX 에 직접 접속하지 않습니다.
+그래서 사용자 PC → APISIX Admin API 방화벽은 필요 없고, 사용자는 포털 주소(`PORTAL_PORT`)에만 접속하면 됩니다.
 
-| 키 | 설명 |
-|---|---|
-| `scheme` | http / https (기본 http) |
-| `host` | 게이트웨이 호스트. 서버(Docker)에서는 **APISIX 컨테이너명** |
-| `admin-port` | Admin API 포트 → `{scheme}://{host}:{admin-port}/apisix/admin` |
-| `control-port` | Control API 포트 → `{scheme}://{host}:{control-port}/v1/...` (비우면 헬스 상태 조회 안 함) |
-| `base-url`, `control-url` | 호스트·포트로 표현할 수 없을 때 주소 전체 (지정하면 우선) |
-| `admin-key` | Admin API 키 (환경변수로) |
+```
+사용자 PC ──(포털 :8080)──▶ 포털 컨테이너 ──(컨테이너명:포트, Docker 네트워크 안)──▶ APISIX Admin / Control API
+```
 
-- 로컬 기본값은 지금 PC에서 보는 외부 주소입니다 (개발 `60.101.107.90:9080`, 운영 `60.101.207.91:7096`, Control API 9090).
-- 서버의 `application-server.yml`은 컨테이너명·내부 포트로 덮어씁니다. 환경변수로도 넣을 수 있습니다.
-  - 개발: `APISIX_DEV_HOST`, `APISIX_DEV_ADMIN_PORT`, `APISIX_DEV_CONTROL_PORT`
-  - 운영: `APISIX_PROD_HOST`, `APISIX_PROD_ADMIN_PORT`, `APISIX_PROD_CONTROL_PORT`
-  - 기본값은 `apisix-dev`·`apisix-prod` / 9180 / 9090 입니다. 실제 값으로 바꾸세요.
+`application.yml` 의 `portal.gateway.envs.<dev|prod>` 에 **포털 서버가 부르는 주소**를 호스트 + 포트로 적습니다. 기본값은 서버(Docker)용 컨테이너 주소입니다.
+
+| 키 | 설명 | 기본값 (개발 / 운영) |
+|---|---|---|
+| `host` | APISIX 컨테이너명 · swarm 서비스명 (포털과 같은 Docker 네트워크) | `api-gateway-dev` / `api-gateway-prod` (`APISIX_DEV_HOST` · `APISIX_PROD_HOST`) |
+| `admin-port` | 컨테이너 **안쪽** Admin API 포트 → `http://{host}:{admin-port}/apisix/admin` | 9080 (`APISIX_*_ADMIN_PORT`). APISIX 3.x 기본은 9180 이니 `admin_listen` 에 맞춘다 |
+| `control-port` | Control API 포트 → `/v1/healthcheck` (비우면 헬스 상태 조회 안 함) | 9090 (`APISIX_*_CONTROL_PORT`) |
+| `scheme` | http / https | http (`APISIX_*_SCHEME`) |
+| `base-url`, `control-url` | 호스트 · 포트로 표현할 수 없을 때 주소 전체 (지정하면 우선) | — |
+| `admin-key` | Admin API 키 (`X-API-KEY`) | 환경변수 · 마운트한 설정 파일 |
+
+- **실제 값은 서버의 `${PORTAL_HOME}/config/application-server.yml`** (`deploy/config/application-server.yml.example`) 이나 환경변수로 넣습니다.
+  확인: `docker exec <포털 컨테이너> getent hosts api-gateway-dev`. 기동 로그에 `게이트웨이 [dev] 포털 서버 → http://…/apisix/admin` 으로 실제로 부르는 주소가 찍힙니다.
+- **운영 APISIX 가 다른 서버에 있어 같은 Docker 네트워크가 아니면** 컨테이너명으로 닿지 않습니다. 그때는 `host` 에 운영 서버 IP, `admin-port` 에 그 서버가 공개한 포트를 적습니다.
+  이 경우에도 필요한 것은 **포털 서버 → 운영 서버** 방화벽과 운영 APISIX 의 `allow_admin` 이고, 사용자 PC 방화벽은 필요 없습니다.
+- APISIX 쪽: `deployment.admin.allow_admin` 에 포털 컨테이너의 네트워크 대역, Control API 는 `apisix.control.ip: 0.0.0.0` (기본은 127.0.0.1 에만 열림).
+- **포털을 PC 에서 띄워 개발할 때만** 그 PC 가 포털 서버가 되므로 PC 에서 닿는 외부 주소(개발 `60.101.107.90:9080`, 운영 `60.101.207.91:7096`)를 `config/application-local.yml` 에 적습니다 (`config/application-local.yml.example` 에 들어 있음). 그 PC → APISIX 방화벽이 필요하며, 서버 배포 · 일반 사용자와는 무관합니다.
 
 ### 실제 환경 (local)
 
@@ -341,6 +350,7 @@ $env:REGISTRY_USERNAME = '...'; $env:REGISTRY_PASSWORD = '...'      # 필요할 
 | `docker-compose.yml` | 포털 서비스 정의 (`docker stack deploy` 용) |
 | `start.sh` | 기동 · 재배포. `.env` 를 읽고 swarm 모드 · 설정 파일 · 네트워크를 확인한 뒤 `docker stack deploy` |
 | `kill.sh` | 중지. `docker stack rm` 후 컨테이너가 내려갈 때까지 기다린다 (data · 설정 파일은 남는다) |
+| `restore.sh` | DB 를 백업으로 복원. 인자 없이 실행하면 백업 목록 (아래 'DB 백업 · 복원') |
 | `.env.example` | 배포 변수 (스택 이름, 이미지, 노드, 포털 폴더, 포트, APISIX 네트워크) |
 | `config/application-server.yml.example` | 비밀 설정 템플릿 (Knox 개인키, Admin 키, 관리자, APISIX 주소, FabriX 키) |
 
@@ -372,6 +382,61 @@ docker login <레지스트리>                   # 사설 레지스트리면
 - 설정 파일의 `portal.gateway.envs.*.host` 에는 그 네트워크에서 보이는 APISIX 이름(swarm 서비스 이름 또는 컨테이너명)을 적습니다.
 - 줄바꿈: `start.sh` · `kill.sh` 는 LF 여야 합니다 (`.gitattributes` 로 고정). Windows 에서 고쳐 복사했다면 `sed -i 's/\r$//' *.sh`.
 
+### DB 보존 (중지 · 재기동해도 남는가)
+
+DB 는 H2 파일 `${PORTAL_HOME}/data/portal.mv.db` 입니다 (컨테이너 안 `/app/data`, 호스트 폴더를 마운트). 사용자 · 역할그룹 · 권한 · 변경 이력 · AI FAQ 가 여기에 있습니다.
+
+| 상황 | DB |
+|---|---|
+| `./kill.sh` → `./start.sh`, 새 이미지로 `./start.sh <태그>`, 컨테이너 재시작 · 노드 재부팅 | **남음** (호스트 폴더) |
+| 저장 직후 강제 종료 (`stop_grace_period` 초과 · OOM · 정전 · `docker kill`) | **남음** — `WRITE_DELAY=0` 으로 커밋을 바로 디스크에 쓴다 |
+| `${PORTAL_HOME}/data` 를 지움, `PORTAL_HOME` · `PORTAL_NODE` 를 바꿈 | 빈 DB 로 시작 (다른 폴더 · 다른 노드를 보므로) |
+| `-v` 없이 `docker run` | 이미지의 VOLUME 이 익명 볼륨으로 생겨, 컨테이너를 새로 만들면 빈 DB |
+
+- **확인한 내용:**
+  - H2 기본값은 커밋을 500ms 모아 씁니다. 예전 설정(`AUTO_SERVER=FALSE` 만)으로 저장 직후 프로세스를 강제 종료하면, 방금 저장한 역할그룹 · 사용자가 사라졌습니다 (2/2회).
+  - `WRITE_DELAY=0` 을 더한 뒤에는 남았습니다 (2/2회).
+  - 테스트 `DbDurabilityTest` 가 server 프로필 설정 그대로 '저장 직후 halt(종료 처리 없음) → 다시 열기'를 확인합니다.
+- **정상 중지:** `kill.sh` · 재배포는 SIGTERM 을 보내고 40초(`stop_grace_period`) 기다립니다. 포털은 처리 중인 요청을 마치고 DB 를 닫은 뒤 끝납니다 (`server.shutdown: graceful`, 단계별 20초).
+- **노드 · 폴더:** `start.sh` 는 `PORTAL_NODE` 에서만 실행되게 막습니다 (설정 파일 · DB 폴더가 그 노드에 있어야 함). 실행할 때 '기존 DB 를 그대로 씁니다' / '새로 만듭니다' 를 보여 줍니다.
+- **노드를 옮길 때:** `./kill.sh` → `${PORTAL_HOME}` 을 통째로 새 노드에 복사 → `.env` 의 `PORTAL_NODE` 수정 → `./start.sh`.
+- **백업 · 복원:** 아래 'DB 백업 · 복원'.
+
+### DB 백업 · 복원
+
+백업 파일은 서버의 `${PORTAL_HOME}/backup` 에 쌓입니다 (컨테이너 `/app/backup`, DB 폴더와 따로).
+
+| 백업 | 언제 | 보관 |
+|---|---|---|
+| 수동 | 관리 > DB 백업 > '지금 백업' (메모 가능) | 지울 때까지 |
+| 자동 | 매일 03:00 (`portal.backup.cron`, `"-"` 면 끔) | 최근 14개 (`portal.backup.keep-auto`) |
+| 업그레이드 전 | 새 버전이 DB 구조를 바꾸기(Flyway 마이그레이션) 직전. 백업에 실패하면 기동을 멈춘다 | 지울 때까지 |
+| 복원 전 | `restore.sh` 로 복원하기 직전의 DB | 지울 때까지 |
+
+- 백업은 **포털을 멈추지 않고** 그 순간의 일관된 상태로 뜹니다 (H2 `BACKUP TO`). 파일은 `portal-YYYYMMDD-HHmmss-<종류>.zip`(안에 `portal.mv.db`)이고, 옆의 `.json` 에 메모 · 만든 사람 · DB 버전이 있습니다.
+- 화면(관리자만)에서 목록 · 받기 · 삭제를 하고, 남은 디스크 공간과 마지막 복원 결과를 봅니다. 백업 · 삭제 · 복원은 변경 이력에 남습니다.
+- 백업에 들어가는 것: 포털 DB (사용자 · 역할그룹 · 권한 · 변경 이력 · AI FAQ). 게이트웨이 설정(Route · Consumer 등)은 APISIX(etcd) 에 있어 들어가지 않습니다.
+
+**복원** (포털이 떠 있는 동안에는 DB 파일을 바꿀 수 없어서 서버에서 합니다, PORTAL_NODE 의 `deploy` 폴더)
+
+```bash
+./restore.sh                                   # 백업 목록 (최신 먼저, 종류 · 크기 · 메모)
+./restore.sh portal-20261120-030000-auto.zip   # 복원 (yes 확인, -y 를 붙이면 묻지 않음)
+```
+
+1. `backup/RESTORE` 에 복원할 파일 이름을 남기고 `./kill.sh` → `./start.sh` 를 실행합니다 (1분 안팎 멈춤).
+2. 포털이 뜨면서 **DB 를 열기 전에**:
+   - 백업 파일을 꺼내 검사합니다.
+   - 지금 DB 를 `*-pre-restore.zip` 으로 따로 남깁니다.
+   - 그다음 DB 를 바꿉니다.
+3. 결과는 `backup/last-restore.json` · 화면의 '마지막 복원' · 변경 이력(DB 복원)에 남습니다. `restore.sh` 도 결과를 기다려 보여 줍니다.
+
+- 실패하면(파일 없음 · zip 이 아님 · 안에 DB 가 없음) 지금 DB 를 그대로 두고 평소처럼 뜨며, 요청은 `RESTORE.failed` 로 남습니다.
+- **되돌리기:** 방금 생긴 `*-pre-restore.zip` 으로 다시 `./restore.sh` 를 실행합니다.
+- 다른 곳에 보관한 백업(받기로 내려받은 zip 등)은 `${PORTAL_HOME}/backup` 에 넣으면 목록에 '기타' 로 보이고 복원할 수 있습니다.
+- 디스크를 다른 곳에도 남기려면 `${PORTAL_HOME}/backup` 을 정기적으로 다른 서버 · 저장소로 복사하세요 (이 폴더가 있는 디스크가 망가지면 DB 와 백업을 함께 잃습니다).
+- PC(bootRun)에서는 `./backup` 폴더를 쓰고, 복원은 `backup/RESTORE` 에 파일 이름을 쓰고 다시 기동하면 됩니다.
+
 ### 직접 docker run 으로 띄울 때
 
 ```bash
@@ -393,7 +458,7 @@ docker run -d --name api-gateway-portal -p 8080:8080 --network <apisix 네트워
 .\gradle-local.ps1 test -PskipFrontend
 ```
 
-모두 102개입니다.
+모두 111개입니다.
 
 | 테스트 | 확인하는 것 |
 |---|---|
@@ -415,6 +480,8 @@ docker run -d --name api-gateway-portal -p 8080:8080 --network <apisix 네트워
 | AI API | 상태, SSE 스트림, 첨부 권한이 없으면 notice, **첨부의 secret · key · Authorization 이 *** 로 가려지는지**, 등록 정보 · 내 권한 프롬프트(담당자 · 비밀값 없음, 길이 제한), 조회 루프(ok · denied), 질문 · 답변의 삭제 구문 차단, 대화 검사 |
 | AI 제안 API | 권한 없음 안내(200), 미리보기 → 저장 → 반영 · AI_ACTION 이력, 저장 직전 권한 재확인(403) · 동시 수정(409), 비밀값 · *** patch 거절, 삭제 action 거절, Consumer 등록 secret 서버 생성 |
 | 차단 · 가림 | 삭제 구문(여러 줄 curl · 클라이언트 delete() · fetch method · action) 감지와 오탐 없음, Merge Patch, 액션 블록 읽기, FAQ 가림 패턴 |
+| DB 백업 · 복원 | 지금 백업 → 목록 · 받기(zip 안에 portal.mv.db) · 삭제 · 이력, 관리자만 · 이름 검사(폴더 밖 차단), 자동 백업 정리(수동은 유지), **기동 직전 복원**(복원 전 DB 보관 · 되돌리기 · 실패 시 지금 DB 유지), 업그레이드 직전 백업 |
+| DB 보존 | server 프로필 DB 주소(/app/data · WRITE_DELAY=0), **저장 직후 JVM 강제 종료(halt) 뒤에도 데이터가 남는지**, compose 의 마운트 · 노드 고정 · 종료 대기 |
 | AI FAQ API | 질문자 정보 가림 · 작성자 미저장 · 이력에만 등록자, 남의 · 모르는 messageId 거절, 목록 · 상세 누구나, 수정 · 삭제 관리자만 |
 
 ## API
@@ -450,6 +517,7 @@ docker run -d --name api-gateway-portal -p 8080:8080 --network <apisix 네트워
 | `POST /api/faq` | 로그인 | `{messageId, title, category, includeHistory}` 본인이 받은 AI 답변을 가려서 등록 |
 | `PUT /api/faq/{id}`, `DELETE /api/faq/{id}` | 관리자 | 제목 · 분류 수정 / 삭제 |
 | `GET /api/me/permissions` | 로그인 | 내 소속 그룹과 유효 권한 |
+| `GET /api/admin/backups` · `POST` · `GET …/{name}/download` · `DELETE …/{name}` | 관리자 | DB 백업 목록(설정 · 남은 공간 · 마지막 복원) · 지금 백업 `{note}` · 받기 · 삭제 |
 | `/api/admin/**` | 관리자 | 아래 참고 |
 
 관리자 API (`/api/admin/**`):

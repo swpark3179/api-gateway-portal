@@ -518,3 +518,38 @@ export interface FaqDetail {
   createdAt: string;
   updatedAt: string;
 }
+
+// ── DB 백업 ────────────────────────────────────────────
+
+export type BackupKind = "manual" | "auto" | "upgrade" | "pre-restore" | "external";
+
+export interface BackupRow {
+  name: string;
+  kind: BackupKind;
+  note: string | null;
+  actor: string | null;
+  createdAt: string;
+  size: number;
+  schemaVersion: string | null;
+}
+
+export interface RestoreResult {
+  status: "ok" | "failed";
+  from: string;
+  safety: string | null;
+  message: string;
+  at: string;
+  audited: boolean;
+}
+
+export interface BackupList {
+  supported: boolean;
+  dir: string;
+  cron: string;
+  zone: string;
+  keepAuto: number;
+  freeBytes: number;
+  schemaVersion: string | null;
+  lastRestore: RestoreResult | null;
+  items: BackupRow[];
+}

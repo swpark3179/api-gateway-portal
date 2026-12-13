@@ -40,7 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** AI FAQ — 본인이 받은 답변만 등록, 질문자 정보 가림, 작성자 미저장(이력에만), 목록은 누구나, 수정·삭제는 관리자 */
 @SpringBootTest
-@AutoConfigureMockMvc
+// SSE 는 다른 스레드가 응답을 쓰므로, 결과를 출력용으로 훑는 MockMvc 핸들러와 경합한다(ConcurrentModificationException) — 출력을 끈다
+@AutoConfigureMockMvc(print = org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint.NONE)
 @ActiveProfiles("mock")
 @Transactional
 class FaqApiTest {
