@@ -57,7 +57,7 @@ public final class RouteMapper {
     }
 
     /** APISIX 의 id 는 문자열 또는 정수로 온다 */
-    static String idOf(JsonNode id) {
+    public static String idOf(JsonNode id) {
         if (id == null || id.isNull()) {
             return "";
         }

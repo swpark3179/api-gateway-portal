@@ -40,7 +40,7 @@ export default function ServicesScreen() {
           </p>
         </div>
         <div className="page-actions">
-          {list?.permissions.write && (
+          {list?.permissions.create && (
             <button className="btn md solid-primary" onClick={() => navigate(`/services/${env}/new`)}>
               <IconPlus /> 새 Service
             </button>

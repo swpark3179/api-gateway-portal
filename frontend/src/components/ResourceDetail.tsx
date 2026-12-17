@@ -52,21 +52,28 @@ interface Props<F> {
   adapter: ResourceAdapter<F>;
   renderForm: (p: FormProps<F>) => ReactNode;
   extraTabs?: ExtraTab[];
+  /** 새로 등록할 때 템플릿 위에 미리 넣는 값 (예: 개발 Route 의 기본 권한그룹). 다른 화면이 넘긴 prefill 이 더 우선이다 */
+  newDefaults?: (env: Env) => Partial<F>;
 }
 
-const NO_PERMS: ResourcePermissions = { view: false, write: false, delete: false };
+const NO_PERMS: ResourcePermissions = { view: false, create: false, write: false, delete: false };
 
 /**
  * 다른 화면에서 새로 등록하러 올 때 넘기는 값 (navigate state).
- * 예: API 스펙 비교의 미등록 API → 스펙 값으로 채운 새 Route, 등록하면 비교 화면으로 돌아간다.
+ * 예: 새 Route with Spec 의 미등록 API → 스펙 값으로 채운 새 Route, 등록하면 비교 화면으로 돌아간다.
  */
 export interface DetailNavState<F> {
   prefill?: Partial<F>;
   returnTo?: string;
   returnLabel?: string;
+  /**
+   * 등록 요청을 보낼 다른 API (예: /api/gateways/dev/oas/routes — 'Route 등록' 권한 없이 '새 Route with Spec 신규 등록' 권한으로).
+   * 주면 등록 권한이 없어도 등록 버튼을 보이고, 권한 검사는 그 API 가 한다.
+   */
+  createPath?: string;
 }
 
-export default function ResourceDetail<F>({ adapter, renderForm, extraTabs = [] }: Props<F>) {
+export default function ResourceDetail<F>({ adapter, renderForm, extraTabs = [], newDefaults }: Props<F>) {
   const params = useParams();
   const env: Env = params.env === "prod" ? "prod" : "dev";
   const isNew = params.id === "new";
@@ -75,7 +82,9 @@ export default function ResourceDetail<F>({ adapter, renderForm, extraTabs = [] 
   const listPath = `/${adapter.kind}` + (env === "dev" ? "" : `?env=${env}`);
   const navState = (useLocation().state ?? null) as DetailNavState<F> | null;
   const prefill = useRef(isNew ? navState?.prefill : undefined);
+  const defaults = useRef(newDefaults);
   const returnTo = navState?.returnTo;
+  const createPath = isNew ? navState?.createPath : undefined;
 
   const [detail, setDetail] = useState<Detail | null>(null);
   const [perms, setPerms] = useState<ResourcePermissions | null>(null);
@@ -108,9 +117,9 @@ export default function ResourceDetail<F>({ adapter, renderForm, extraTabs = [] 
     setLoadError(null);
     if (isNew) {
       apply(adapter.template());
-      // 미리 채운 값은 '폼에서 바꾼 것' 으로 보인다 (JSON 탭에 보라색)
-      const pre = prefill.current;
-      if (pre) setForm((f) => (f ? { ...f, ...pre } : f));
+      // 기본값 · 미리 채운 값은 '폼에서 바꾼 것' 으로 보인다 (JSON 탭에 보라색)
+      const pre = { ...(defaults.current?.(env) ?? {}), ...(prefill.current ?? {}) };
+      if (Object.keys(pre).length) setForm((f) => (f ? { ...f, ...pre } : f));
       try {
         const list = await api<ResourceList<unknown>>(`/api/gateways/${env}/${adapter.kind}`);
         setPerms(list.permissions);
@@ -139,7 +148,7 @@ export default function ResourceDetail<F>({ adapter, renderForm, extraTabs = [] 
   const jsonText = jsonOverride ?? formText;
   const jsonOnly = jsonOverride !== null && jsonOverride !== formText;
   const dirty = !!raw && jsonText !== origText;
-  const canWrite = !!perms?.write;
+  const canWrite = isNew ? !!perms?.create || !!createPath : !!perms?.write;
   const changed = base && form ? adapter.changed(base, form) : new Set<string>();
 
   useEffect(() => {
@@ -202,7 +211,7 @@ export default function ResourceDetail<F>({ adapter, renderForm, extraTabs = [] 
     try {
       const baseUpdateTime = typeof raw.update_time === "number" ? raw.update_time : undefined;
       const d = isNew
-        ? await api<Detail>(`/api/gateways/${env}/${adapter.kind}`, { method: "POST", body: { resource: obj } })
+        ? await api<Detail>(createPath ?? `/api/gateways/${env}/${adapter.kind}`, { method: "POST", body: { resource: obj } })
         : await api<Detail>(`/api/gateways/${env}/${adapter.kind}/${encodeURIComponent(String(raw.id))}`, {
             method: "PUT",
             body: { resource: obj, baseUpdateTime },
@@ -266,7 +275,7 @@ export default function ResourceDetail<F>({ adapter, renderForm, extraTabs = [] 
   if (isNew && !canWrite) {
     return (
       <div className="main-inner">
-        <Empty title="등록·수정 권한이 없습니다." message={`포털 관리자에게 '${adapter.label} 등록·수정' 권한을 요청하세요.`} />
+        <Empty title="등록 권한이 없습니다." message={`포털 관리자에게 '${adapter.label} ${adapter.kind === "routes" ? "등록" : "등록·수정"}' 권한을 요청하세요.`} />
       </div>
     );
   }

@@ -33,7 +33,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <pre>
  *   GET  /api/ai/status           설정 여부 + 고를 수 있는 모델
  *   POST /api/ai/chat             {messages, model, env, context?} → text/event-stream
- *        event: context {label} · notice {message} · thinking {} · delta {text}
+ *        event: context {label} · notice {message} · wiki {pages:[{slug,title}]} · thinking {} · delta {text}
  *               lookup {kind, env, id, label, status, message}   AI 의 조회 요청을 권한 확인 후 처리한 결과
  *               blocked {message}                                질문·답변에 삭제 API 호출이 있어 차단 (답변 버림)
  *               done {finishReason, messageId}                   messageId 로 FAQ 등록
@@ -141,6 +141,9 @@ public class AiController {
             }
             for (String n : prepared.notices()) {
                 send(emitter, cancelled, "notice", Map.of("message", n));
+            }
+            if (!prepared.wikiPages().isEmpty()) {
+                send(emitter, cancelled, "wiki", Map.of("pages", prepared.wikiPages()));
             }
 
             StringBuilder answer = new StringBuilder();

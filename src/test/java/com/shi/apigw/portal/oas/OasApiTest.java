@@ -43,7 +43,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
-/** API 스펙 비교 — 권한(OAS_IMPORT), 스펙 읽기, mock 게이트웨이 erp-svc 의 Route 와 비교, 등록 후 재비교 */
+/** 새 Route with Spec — 권한(OAS_IMPORT · OAS_ROUTE_CREATE), 스펙 읽기, mock 게이트웨이 erp-svc 의 Route 와 비교, 등록 후 재비교 */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("mock")
@@ -111,6 +111,8 @@ class OasApiTest {
         }
         assertThat(erp).isNotNull();
         assertThat(erp.path("namePrefix").asText()).isEqualTo("EP_ERP_");
+        assertThat(erp.path("pathPrefix").asText()).isEqualTo("/api/v1/erp");
+        assertThat(ctx.path("canSpecCreate").asBoolean()).isFalse();
         assertThat(erp.path("specUrl").asText()).isEqualTo("http://erp.internal/v3/api-docs");
         call(post(OAS + "/parse"), nobody, Map.of("spec", spec())).andExpect(status().isForbidden());
 
@@ -120,9 +122,46 @@ class OasApiTest {
     }
 
     @Test
+    @DisplayName("신규 등록 전용 권한(OAS_ROUTE_CREATE): 비교는 되고, 미등록 API 만 /oas/routes 로 등록 — 이미 등록된 경로·메서드는 409, Route API 직접 등록·수정은 403")
+    void specCreateOnly() throws Exception {
+        Authentication who = userWith("spec.creator", dev(PermissionCode.OAS_ROUTE_CREATE));
+        call(get(OAS), who, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.canImport").value(true))
+                .andExpect(jsonPath("$.canSpecCreate").value(true))
+                .andExpect(jsonPath("$.routes.create").value(false))
+                .andExpect(jsonPath("$.routes.write").value(false));
+        JsonNode parsed = body(call(post(OAS + "/parse"), who, Map.of("spec", spec())).andExpect(status().isOk()));
+        call(post(OAS + "/compare"), who, Map.of("serviceId", "erp-svc", "prefix", "/api/v1/erp",
+                "ops", parsed.path("doc").path("ops"))).andExpect(status().isOk());
+
+        Map<String, Object> invoices = Map.of("name", "EP_ERP_INVOICES", "uri", "/api/v1/erp/invoices", "methods", List.of("GET"),
+                "service_id", "erp-svc", "status", 1, "plugins", Map.of("shi-auth", Map.of("allowed_groups", List.of("shiitpart"))));
+        // Route API 로 직접 등록은 안 된다 ('Route 등록' 권한 없음)
+        call(post("/api/gateways/dev/routes"), who, Map.of("resource", invoices)).andExpect(status().isForbidden());
+
+        JsonNode created = body(call(post(OAS + "/routes"), who, Map.of("resource", invoices)).andExpect(status().isCreated()));
+        assertThat(created.path("raw").path("name").asText()).isEqualTo("EP_ERP_INVOICES");
+        assertThat(created.path("permissions").path("write").asBoolean()).isFalse();
+        // 같은 API 를 또 등록하려 하면 이제 등록된 것 — 409
+        call(post(OAS + "/routes"), who, Map.of("resource", invoices)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("ALREADY_REGISTERED"));
+        // 이미 Route 1001 이 받는 GET /api/v1/erp/orders — 409 (methods 를 비워도 같은 경로면 등록된 것)
+        call(post(OAS + "/routes"), who, Map.of("resource", Map.of("name", "X", "uri", "/api/v1/erp/orders",
+                "methods", List.of("GET"), "service_id", "erp-svc", "status", 1))).andExpect(status().isConflict());
+        call(post(OAS + "/routes"), who, Map.of("resource", Map.of("name", "X", "uri", "/api/v1/erp/orders",
+                "service_id", "erp-svc", "status", 1))).andExpect(status().isConflict());
+        // service_id 가 없으면 400, 다른 서버는 권한 없음
+        call(post(OAS + "/routes"), who, Map.of("resource", Map.of("name", "Y", "uri", "/api/v1/erp/y", "status", 1)))
+                .andExpect(status().isBadRequest());
+        call(post("/api/gateways/prod/oas/routes"), who, Map.of("resource", invoices)).andExpect(status().isForbidden());
+        call(post(OAS + "/routes"), userWith("spec.nobody", dev(PermissionCode.OAS_IMPORT)), Map.of("resource", invoices))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("erp 스펙 비교: 이름 차이 · 와일드카드 일치 · 메서드가 달라 미등록 · 이름 중복 표시")
     void compare() throws Exception {
-        Authentication who = userWith("importer", dev(PermissionCode.OAS_IMPORT), dev(PermissionCode.ROUTE_WRITE));
+        Authentication who = userWith("importer", dev(PermissionCode.OAS_IMPORT), dev(PermissionCode.ROUTE_CREATE));
         JsonNode parsed = body(call(post(OAS + "/parse"), who, Map.of("spec", spec(), "fileName", "erp.yaml"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.source.kind").value("file"))

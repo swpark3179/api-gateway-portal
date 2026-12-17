@@ -74,7 +74,7 @@ export default function RoutesScreen() {
           <FetchMeta fetchedAt={list?.fetchedAt} version={list?.gatewayVersion} loading={loading} onRefresh={() => void reload()} />
           <button
             className="btn md outline"
-            title="API 스펙(OpenAPI 3) 파일과 Service 의 Route 를 비교해 등록·수정합니다"
+            title="API 스펙(OpenAPI 3)으로 Service 의 미등록 API 를 새 Route 로 등록하거나, 속성이 다른 Route 를 수정합니다"
             onClick={() => {
               const p = new URLSearchParams();
               if (env !== "dev") p.set("env", env);
@@ -82,9 +82,9 @@ export default function RoutesScreen() {
               navigate(`/routes/import${p.size ? `?${p}` : ""}`);
             }}
           >
-            API 스펙 비교
+            새 Route with Spec
           </button>
-          {list?.permissions.write && (
+          {list?.permissions.create && (
             <button className="btn md solid-primary" onClick={() => navigate(`/routes/${env}/new`)}>
               <IconPlus /> 새 Route
             </button>
@@ -192,7 +192,7 @@ export default function RoutesScreen() {
                 onClick={canView ? () => navigate(`/routes/${env}/${encodeURIComponent(r.id)}`) : undefined}
                 title={canView ? `id ${r.id}${r.serviceId ? ` · service ${r.serviceId}` : ""}` : "상세조회 권한이 없습니다"}
               >
-                <td>
+                <td title={r.name ? (r.desc ? `${r.name}\n${r.desc}` : r.name) : "(이름 없음)"}>
                   <span className="cell-1">
                     <span className="name">{r.name || <span className="muted">(이름 없음)</span>}</span>
                     {r.internal && (

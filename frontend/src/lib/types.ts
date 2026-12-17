@@ -94,6 +94,9 @@ export type RouteList = ResourceList<RouteSummary>;
 
 export interface ResourcePermissions {
   view: boolean;
+  /** 새로 등록 (Route 는 'Route 등록', Upstream · Service 는 등록·수정 권한) */
+  create: boolean;
+  /** 기존 리소스 수정 */
   write: boolean;
   delete: boolean;
 }
@@ -130,6 +133,8 @@ export interface ServiceSummary {
   inlineUpstream: string;
   specUrl: string;
   namePrefix: string;
+  /** labels.path_prefix — 새 Route with Spec 의 경로 접두사 기본값 */
+  pathPrefix: string;
   logKey: string;
   hasJwtAuth: boolean;
   hasPersonalAuth: boolean;
@@ -354,21 +359,25 @@ export interface ApiErrorBody {
   details?: string[];
 }
 
-// ── API 스펙 비교 (OasController) ──────────────────────
+// ── 새 Route with Spec (OasController) ──────────────────
 
 export interface OasServiceInfo {
   id: string;
   name: string;
   namePrefix: string;
+  /** labels.path_prefix — 경로 접두사 기본값 (비었으면 스펙 servers[0].url 경로) */
+  pathPrefix: string;
   specUrl: string;
 }
 
 export interface OasContext {
   env: Env;
   label: string;
-  /** API 스펙 비교 권한 (OAS_IMPORT) */
+  /** 화면을 쓸 수 있다 (OAS_IMPORT 또는 OAS_ROUTE_CREATE) */
   canImport: boolean;
-  /** Route 상세조회 · 등록/수정 · 삭제 */
+  /** 미등록 API 를 'Route 등록' 권한 없이 등록할 수 있다 (OAS_ROUTE_CREATE) */
+  canSpecCreate: boolean;
+  /** Route 상세조회 · 등록 · 수정 · 삭제 */
   routes: ResourcePermissions;
   services: OasServiceInfo[];
 }
@@ -552,4 +561,156 @@ export interface BackupList {
   schemaVersion: string | null;
   lastRestore: RestoreResult | null;
   items: BackupRow[];
+}
+
+// ── Consumer 운영서버 토큰 생성 ──────────────────────────
+
+export interface ConsumerProdStatus {
+  label: string;
+  exists: boolean;
+  updateTime: number | null;
+  /** 운영 'Consumer 등록·수정' 권한 */
+  canCreate: boolean;
+  /** 운영 'Consumer 상세조회' 권한 */
+  canView: boolean;
+}
+
+// ── llm-wiki (관리자) ───────────────────────────────────
+
+export type WikiType = "source" | "entity" | "concept" | "synthesis";
+
+export interface WikiMeta {
+  types: WikiType[];
+  statuses: string[];
+  sourceTypes: string[];
+  entityKinds: string[];
+}
+
+export interface WikiPageRow {
+  slug: string;
+  type: WikiType;
+  title: string;
+  summary: string;
+  status: string;
+  kind: string | null;
+  sourceDate: string | null;
+  updatedAt: string;
+}
+
+export interface WikiPageInput {
+  slug: string;
+  type: WikiType;
+  title: string;
+  summary: string;
+  status: string;
+  kind: string;
+  aliases: string[];
+  tags: string[];
+  sources: string[];
+  supersededBy: string;
+  sourceType: string;
+  sourceDate: string;
+  body: string;
+}
+
+export interface WikiPageDetail {
+  slug: string;
+  type: WikiType;
+  title: string;
+  summary: string;
+  status: string;
+  kind: string | null;
+  aliases: string[];
+  tags: string[];
+  sources: string[];
+  supersededBy: string | null;
+  rawId: number | null;
+  sourceType: string | null;
+  sourceDate: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+  updatedBy: string;
+  backlinks: WikiPageRow[];
+  brokenLinks: string[];
+}
+
+export interface WikiHit {
+  slug: string;
+  type: WikiType;
+  title: string;
+  summary: string;
+  status: string;
+  score: number;
+  snippet: string;
+}
+
+export interface WikiRawView {
+  id: number;
+  title: string;
+  fileName: string | null;
+  sourceType: string;
+  sourceDate: string | null;
+  content: string;
+  sha256: string;
+  createdAt: string;
+  createdBy: string;
+}
+
+export interface WikiLogRow {
+  id: number;
+  op: string;
+  title: string;
+  detail: string | null;
+  actor: string;
+  createdAt: string;
+}
+
+export interface WikiLintIssue {
+  code: string;
+  severity: "error" | "warning" | "info";
+  slug: string;
+  message: string;
+}
+
+export interface WikiLintReport {
+  checkedAt: string;
+  pageCount: number;
+  errors: number;
+  warnings: number;
+  infos: number;
+  issues: WikiLintIssue[];
+}
+
+export interface WikiRawInput {
+  title: string;
+  fileName: string;
+  sourceType: string;
+  sourceDate: string;
+  content: string;
+  model: "default" | "complex";
+}
+
+export interface WikiProposedPage {
+  op: "create" | "update";
+  page: WikiPageInput;
+  current: { title: string; summary: string; status: string; body: string; updatedAt: string } | null;
+  warnings: string[];
+  errors: string[];
+}
+
+export interface WikiProposal {
+  classification: string;
+  report: string;
+  pages: WikiProposedPage[];
+  notes: string[];
+  warnings: string[];
+  sha256: string;
+  model: string;
+}
+
+export interface WikiApplied {
+  rawId: number;
+  created: string[];
+  updated: string[];
 }

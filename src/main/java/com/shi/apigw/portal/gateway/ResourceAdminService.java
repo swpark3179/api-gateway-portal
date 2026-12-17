@@ -47,6 +47,11 @@ public class ResourceAdminService {
     }
 
     public Detail create(ResourceKind kind, GatewayEnv env, JsonNode body, String actor) {
+        return create(kind, env, body, actor, "신규 등록");
+    }
+
+    /** @param note 변경 이력에 남길 설명 (예: 스펙 신규 등록) */
+    public Detail create(ResourceKind kind, GatewayEnv env, JsonNode body, String actor, String note) {
         validate(kind, body);
         String id = RouteMapper.idOf(body.get("id"));
         JsonNode saved;
@@ -65,7 +70,7 @@ public class ResourceAdminService {
             saved = unwrap(kind, env, gateway.put(env, kind.path() + "/" + id, strip(body)).body(), id);
         }
         evict(kind, env);
-        audit.record(actor, kind.audit() + "_CREATE", target(kind, env, id), "신규 등록");
+        audit.record(actor, kind.audit() + "_CREATE", target(kind, env, id), note);
         return new Detail(kind, env, id, saved, clock.instant());
     }
 

@@ -26,9 +26,12 @@ public enum PermissionCode {
             "jwt-auth secret 을 새로 만들어 저장하고 새 토큰을 발급한다. 기존 토큰은 즉시 무효가 된다. 상세조회 권한도 필요하다.", true),
 
     ROUTE_VIEW("Route", "Route 상세조회", "Route 상세(폼·게이트웨이 원본 JSON)를 조회한다. 목록은 누구나 볼 수 있다.", true),
-    ROUTE_WRITE("Route", "Route 등록·수정", "Route 를 새로 등록하거나 경로·권한그룹·proxy-rewrite 등을 수정한다. 기존 Route 를 고치려면 상세조회 권한도 필요하다.", true),
+    ROUTE_CREATE("Route", "Route 등록", "Route 를 새로 등록한다. 기존 Route 를 고치는 것은 'Route 수정' 권한이다.", true),
+    ROUTE_WRITE("Route", "Route 수정", "기존 Route 의 경로·권한그룹·proxy-rewrite 등을 수정한다. 상세조회 권한도 필요하다. (새로 등록하려면 'Route 등록')", true),
     ROUTE_DELETE("Route", "Route 삭제", "Route 를 삭제한다. 상세조회 권한도 필요하다.", true),
-    OAS_IMPORT("Route", "API 스펙 비교", "API 스펙 파일(OpenAPI 3)을 읽어 Service 의 Route 와 비교한다. 비교 결과로 Route 를 등록·수정하려면 Route 등록·수정 권한도 필요하다.", true),
+    OAS_IMPORT("Route", "새 Route with Spec", "API 스펙 파일(OpenAPI 3)을 읽어 Service 의 Route 와 비교한다. 비교 결과로 Route 를 등록하려면 'Route 등록', 수정하려면 'Route 수정' 권한도 필요하다.", true),
+    OAS_ROUTE_CREATE("Route", "새 Route with Spec 신규 등록",
+            "새 Route with Spec 화면에서 스펙을 비교하고, '미등록' API 만 스펙 값으로 새 Route 로 등록한다 ('Route 등록' 권한 없이). 기존 Route 수정은 할 수 없다.", true),
 
     SERVICE_VIEW("Service", "Service 상세조회", "Service 상세(폼·게이트웨이 원본 JSON)를 조회한다. 목록은 누구나 볼 수 있다.", true),
     SERVICE_WRITE("Service", "Service 등록·수정", "Service 를 새로 등록하거나 수정한다. 기존 Service 를 고치려면 상세조회 권한도 필요하다.", true),

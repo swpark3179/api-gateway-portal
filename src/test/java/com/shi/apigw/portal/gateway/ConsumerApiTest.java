@@ -76,6 +76,56 @@ class ConsumerApiTest {
         listCaches.forEach(c -> java.util.Arrays.stream(GatewayEnv.values()).forEach(c::evict));
     }
 
+    @Test
+    @DisplayName("운영서버 토큰 생성: 개발 Consumer 를 같은 정보로 운영에 — secret(jwt-auth · 개인 식별)만 새로, 응답에 비밀값 없음, 권한 · 중복 검사")
+    void copyToProd() throws Exception {
+        String user = "mes_line_monitor"; // shi-personal-auth secret 이 있는 개발 Consumer
+        gateway.delete(GatewayEnv.PROD, "consumers/" + user);
+        Grant prodWrite = new Grant(PermissionCode.CONSUMER_WRITE, GatewayEnv.PROD);
+
+        Authentication viewer = userWith("copy.viewer", dev(PermissionCode.CONSUMER_VIEW));
+        call(get(DEV + "/" + user + "/prod"), viewer).andExpect(status().isOk())
+                .andExpect(jsonPath("$.exists").value(false))
+                .andExpect(jsonPath("$.canCreate").value(false));
+        call(post(DEV + "/" + user + "/prod"), viewer).andExpect(status().isForbidden());
+        call(post(DEV + "/" + user + "/prod"), userWith("copy.prodonly", prodWrite)).andExpect(status().isForbidden());
+        call(get(DEV + "/" + user + "/prod"), userWith("copy.none")).andExpect(status().isForbidden());
+
+        Authentication creator = userWith("copy.creator", dev(PermissionCode.CONSUMER_VIEW), prodWrite);
+        call(get(DEV + "/" + user + "/prod"), creator).andExpect(jsonPath("$.canCreate").value(true))
+                .andExpect(jsonPath("$.canView").value(false));
+        String resp = call(post(DEV + "/" + user + "/prod"), creator).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.env").value("prod"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(resp).doesNotContain("secret").doesNotContain("MOCK-");
+
+        JsonNode dev = gateway.get(GatewayEnv.DEV, "consumers/" + user).body().path("value");
+        JsonNode prod = gateway.get(GatewayEnv.PROD, "consumers/" + user).body().path("value");
+        JsonNode dj = dev.at("/plugins/jwt-auth");
+        JsonNode pj = prod.at("/plugins/jwt-auth");
+        assertThat(pj.path("key").asText()).isEqualTo(dj.path("key").asText());
+        assertThat(pj.path("exp")).isEqualTo(dj.path("exp"));
+        assertThat(pj.path("auth_groups")).isEqualTo(dj.path("auth_groups"));
+        assertThat(prod.path("labels")).isEqualTo(dev.path("labels"));
+        assertThat(prod.path("desc")).isEqualTo(dev.path("desc"));
+        assertThat(pj.path("secret").asText()).matches("[0-9a-f]{32}").isNotEqualTo(dj.path("secret").asText());
+        String devPersonal = dev.at("/plugins/shi-personal-auth/secret").asText();
+        String prodPersonal = prod.at("/plugins/shi-personal-auth/secret").asText();
+        assertThat(prodPersonal).matches("[0-9a-f]{32}").isNotEqualTo(devPersonal).isNotEqualTo(pj.path("secret").asText());
+
+        call(get(DEV + "/" + user + "/prod"), creator).andExpect(jsonPath("$.exists").value(true));
+        // 이미 있으면 409 (기존 운영 Consumer 를 덮어쓰지 않는다)
+        call(post(DEV + "/erp_order_client/prod"), creator).andExpect(status().isConflict());
+        // 운영 탭에서는 쓸 수 없다
+        call(post("/api/gateways/prod/consumers/" + user + "/prod"), creator).andExpect(status().isBadRequest());
+
+        assertThat(audit.recent(5)).anySatisfy(a -> {
+            assertThat(a.action()).isEqualTo("CONSUMER_PROD_CREATE");
+            assertThat(a.target()).isEqualTo("consumer:prod/" + user);
+            assertThat(a.detail()).contains("plugins.jwt-auth.secret", "plugins.shi-personal-auth.secret").doesNotContain("MOCK-");
+        });
+    }
+
     /** 일반 사용자를 만들고 주어진 개인 권한을 준다 */
     Authentication userWith(String loginId, Grant... grants) {
         PortalUser u = users.recordLogin(new SsoUser(Map.of(SsoUser.EP_LOGINID, loginId), Instant.now()));

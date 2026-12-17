@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { IconX } from "../components/Icons";
+import GroupCombo from "../components/GroupCombo";
 import ResourceDetail, { type FormProps } from "../components/ResourceDetail";
 import { Notice } from "../components/StateBlock";
 import { api } from "../lib/http";
 import { METHODS, routeAdapter, type RouteForm } from "../lib/resourceForms";
-import type { ConsumerList, Env, ResourceList, ServiceSummary, UpstreamSummary } from "../lib/types";
+import type { ConsumerList, Env, ResourceList, RouteSummary, ServiceSummary, UpstreamSummary } from "../lib/types";
+
+/** 개발 서버에 새 Route 를 등록할 때 처음부터 넣어 두는 권한그룹 (뺄 수 있다) */
+export const DEFAULT_DEV_ROUTE_GROUPS = ["shiitpart"];
 
 function Label({ text, req, chg }: { text: string; req?: boolean; chg?: boolean }) {
   return (
@@ -25,17 +28,11 @@ interface Aux {
 
 function RouteFormView({ form, patch, changed, readOnly, isNew, raw, aux }: FormProps<RouteForm> & { aux: Aux }) {
   const env: Env = useParams().env === "prod" ? "prod" : "dev";
-  const [groupInput, setGroupInput] = useState("");
   const cls = (k: string, extra = "") => "text-input " + extra + (changed.has(k) ? " changed" : "");
   const svc = aux.services?.find((s) => s.id === form.serviceId);
   const upId = typeof raw.upstream_id === "string" || typeof raw.upstream_id === "number" ? String(raw.upstream_id) : "";
   const up = aux.upstreams?.find((u) => u.id === (upId || svc?.upstreamId));
   const inline = typeof raw.upstream === "object" && raw.upstream !== null;
-  const addGroups = (text: string) => {
-    const add = text.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean).filter((g) => !form.groups.includes(g));
-    if (add.length) patch({ groups: [...form.groups, ...add] });
-    setGroupInput("");
-  };
   const toggleMethod = (m: string) =>
     patch({ methods: form.methods.includes(m) ? form.methods.filter((x) => x !== m) : [...form.methods, m] });
 
@@ -167,33 +164,11 @@ function RouteFormView({ form, patch, changed, readOnly, isNew, raw, aux }: Form
           </Notice>
         ) : (
           <>
-            <div className={"chips-input" + (changed.has("groups") ? " changed" : "")}>
-              {form.groups.map((g) => (
-                <span key={g} className="chip-tag">
-                  {g}
-                  {!readOnly && (
-                    <button onClick={() => patch({ groups: form.groups.filter((x) => x !== g) })} title="빼기">
-                      <IconX size={12} />
-                    </button>
-                  )}
-                </span>
-              ))}
-              {!readOnly && (
-                <input list="route-group-hints" value={groupInput} placeholder={form.groups.length ? "" : "그룹 입력 후 Enter"}
-                  onChange={(e) => (/[,\s]$/.test(e.target.value) ? addGroups(e.target.value) : setGroupInput(e.target.value))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addGroups(groupInput);
-                    } else if (e.key === "Backspace" && !groupInput && form.groups.length) patch({ groups: form.groups.slice(0, -1) });
-                  }}
-                  onBlur={() => groupInput && addGroups(groupInput)} />
-              )}
-              {readOnly && form.groups.length === 0 && <span className="muted" style={{ fontSize: 13 }}>없음</span>}
-            </div>
-            <datalist id="route-group-hints">
-              {aux.groupHints.filter((g) => !form.groups.includes(g)).map((g) => <option key={g} value={g} />)}
-            </datalist>
+            <GroupCombo value={form.groups} onChange={(groups) => patch({ groups })} options={aux.groupHints}
+              readOnly={readOnly} changed={changed.has("groups")} placeholder="그룹 검색 또는 새 그룹 입력 후 Enter" />
+            {isNew && env === "dev" && DEFAULT_DEV_ROUTE_GROUPS.some((g) => form.groups.includes(g)) && (
+              <div className="field-hint">개발 서버 새 Route 에는 <b style={{ fontFamily: "var(--font-mono)" }}>{DEFAULT_DEV_ROUTE_GROUPS.join(", ")}</b> 그룹이 기본으로 들어갑니다. 필요 없으면 빼세요.</div>
+            )}
             {form.groups.length === 0 && (
               <div className="field-hint" style={{ color: "var(--red-700)" }}>허용 그룹이 비어 있으면 어떤 Consumer 도 호출할 수 없습니다.</div>
             )}
@@ -215,10 +190,22 @@ export default function RouteDetailScreen() {
   useEffect(() => {
     api<ResourceList<ServiceSummary>>(`/api/gateways/${env}/services`).then((l) => setAux((a) => ({ ...a, services: l.items }))).catch(() => setAux((a) => ({ ...a, services: [] })));
     api<ResourceList<UpstreamSummary>>(`/api/gateways/${env}/upstreams`).then((l) => setAux((a) => ({ ...a, upstreams: l.items }))).catch(() => undefined);
-    // 권한그룹 후보: Consumer 들이 가진 그룹
+    // 권한그룹 후보: Consumer 들이 가진 그룹 + 다른 Route 가 허용하는 그룹 (+ 개발 기본 그룹)
+    setAux((a) => ({ ...a, groupHints: [] }));
+    const addHints = (gs: string[]) => setAux((a) => ({ ...a, groupHints: [...new Set([...a.groupHints, ...gs])].sort() }));
+    if (env === "dev") addHints(DEFAULT_DEV_ROUTE_GROUPS);
     api<ConsumerList>(`/api/gateways/${env}/consumers`)
-      .then((l) => setAux((a) => ({ ...a, groupHints: [...new Set(l.items.flatMap((c) => c.groups))].sort() })))
+      .then((l) => addHints(l.items.flatMap((c) => c.groups)))
+      .catch(() => undefined);
+    api<ResourceList<RouteSummary>>(`/api/gateways/${env}/routes`)
+      .then((l) => addHints(l.items.flatMap((r) => r.groups)))
       .catch(() => undefined);
   }, [env]);
-  return <ResourceDetail adapter={routeAdapter} renderForm={(p) => <RouteFormView {...p} aux={aux} />} />;
+  return (
+    <ResourceDetail
+      adapter={routeAdapter}
+      renderForm={(p) => <RouteFormView {...p} aux={aux} />}
+      newDefaults={(e): Partial<RouteForm> => (e === "dev" ? { authMode: "groups", groups: [...DEFAULT_DEV_ROUTE_GROUPS] } : {})}
+    />
+  );
 }

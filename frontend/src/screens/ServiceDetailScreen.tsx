@@ -78,6 +78,11 @@ function ServiceFormView({ form, patch, changed, readOnly, isNew, raw, upstreams
             <Label text="name_prefix — Route 이름 접두어" chg={changed.has("namePrefix")} />
             <input className={cls("namePrefix", "mono")} value={form.namePrefix} readOnly={readOnly} placeholder="EP_ERP_" onChange={(e) => patch({ namePrefix: e.target.value })} />
           </div>
+          <div>
+            <Label text="path_prefix — Route 경로 접두사" chg={changed.has("pathPrefix")} />
+            <input className={cls("pathPrefix", "mono")} value={form.pathPrefix} readOnly={readOnly} placeholder="/api/v1/erp" onChange={(e) => patch({ pathPrefix: e.target.value })} />
+            <div className="field-hint">새 Route with Spec 에서 경로 접두사 기본값으로 씁니다 (Route uri = 접두사 + 스펙 경로).</div>
+          </div>
         </div>
         <div className="field-hint">labels 값에는 공백을 넣을 수 없습니다 (게이트웨이 제약). 다른 라벨은 그대로 둡니다.</div>
       </div>

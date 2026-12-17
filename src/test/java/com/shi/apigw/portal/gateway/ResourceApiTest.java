@@ -101,6 +101,41 @@ class ResourceApiTest {
     }
 
     @Test
+    @DisplayName("Route 등록과 수정은 다른 권한: 'Route 등록' 만으로는 수정 403, 'Route 수정' 만으로는 등록 403. 목록 권한에 create 가 따로 온다")
+    void routeCreateAndUpdateSplit() throws Exception {
+        Map<String, Object> newRoute = Map.of("name", "EP_SPLIT", "uri", "/api/v1/split", "service_id", "erp-svc", "status", 1);
+
+        Authentication creator = userWith("route.creator", dev(PermissionCode.ROUTE_VIEW), dev(PermissionCode.ROUTE_CREATE));
+        call(get(ROUTES), creator).andExpect(jsonPath("$.permissions.create").value(true))
+                .andExpect(jsonPath("$.permissions.write").value(false));
+        call(json(post(ROUTES), Map.of("resource", newRoute)), creator).andExpect(status().isCreated());
+        ObjectNode raw = (ObjectNode) body(call(get(ROUTES + "/1001"), creator).andExpect(status().isOk())).get("raw");
+        raw.put("desc", "고침");
+        call(json(put(ROUTES + "/1001"), Map.of("resource", raw)), creator).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("'Route 수정' 권한이 없습니다")));
+
+        Authentication updater = userWith("route.updater", dev(PermissionCode.ROUTE_VIEW), dev(PermissionCode.ROUTE_WRITE));
+        call(get(ROUTES), updater).andExpect(jsonPath("$.permissions.create").value(false))
+                .andExpect(jsonPath("$.permissions.write").value(true));
+        call(json(put(ROUTES + "/1001"), Map.of("resource", raw)), updater).andExpect(status().isOk());
+        call(json(post(ROUTES), Map.of("resource", Map.of("name", "EP_SPLIT2", "uri", "/api/v1/split2", "status", 1))), updater)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("'Route 등록' 권한이 없습니다")));
+
+        // Upstream · Service 는 등록·수정이 한 권한 — create 와 write 가 같이 온다
+        Authentication svcWriter = userWith("svc.writer", dev(PermissionCode.SERVICE_WRITE));
+        call(get(SVC), svcWriter).andExpect(jsonPath("$.permissions.create").value(true))
+                .andExpect(jsonPath("$.permissions.write").value(true));
+    }
+
+    @Test
+    @DisplayName("Service 목록에 labels.path_prefix 가 온다 (새 Route with Spec 의 경로 접두사 기본값)")
+    void servicePathPrefix() throws Exception {
+        call(get(SVC), userWith("svc.viewer")).andExpect(jsonPath("$.items[?(@.id=='erp-svc')].pathPrefix").value("/api/v1/erp"))
+                .andExpect(jsonPath("$.items[?(@.id=='mes-svc')].pathPrefix").value(""));
+    }
+
+    @Test
     @DisplayName("목록은 권한 없이 누구나 — 원본(tls 키 등)은 없다. 상세는 상세조회 권한(환경별)")
     void listOpenDetailGuarded() throws Exception {
         Authentication nobody = userWith("nobody");
@@ -204,8 +239,8 @@ class ResourceApiTest {
                 .andExpect(jsonPath("$.permissions.view").value(false));
         call(get(ROUTES + "/1001"), nobody).andExpect(status().isForbidden());
 
-        Authentication editor = userWith("route.editor", dev(PermissionCode.ROUTE_VIEW), dev(PermissionCode.ROUTE_WRITE),
-                dev(PermissionCode.ROUTE_DELETE));
+        Authentication editor = userWith("route.editor", dev(PermissionCode.ROUTE_VIEW), dev(PermissionCode.ROUTE_CREATE),
+                dev(PermissionCode.ROUTE_WRITE), dev(PermissionCode.ROUTE_DELETE));
         ObjectNode raw = (ObjectNode) body(call(get(ROUTES + "/1001"), editor).andExpect(status().isOk())).get("raw");
         assertThat(raw.at("/plugins/shi-auth/allowed_groups/0").asText()).isEqualTo("ERP");
         ((ObjectNode) raw.get("plugins")).remove("shi-auth");

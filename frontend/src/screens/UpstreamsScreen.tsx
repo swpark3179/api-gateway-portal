@@ -70,7 +70,7 @@ export default function UpstreamsScreen() {
           </p>
         </div>
         <div className="page-actions">
-          {list?.permissions.write && (
+          {list?.permissions.create && (
             <button className="btn md solid-primary" onClick={() => navigate(`/upstreams/${env}/new`)}>
               <IconPlus /> 새 Upstream
             </button>

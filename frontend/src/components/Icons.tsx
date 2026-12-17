@@ -118,3 +118,10 @@ export const IconDatabase = ({ size }: P) => (
     <path d="M4.5 12v6.5c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V12" />
   </svg>
 );
+export const IconBook = ({ size }: P) => (
+  <svg {...base(size)}>
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15z" />
+    <path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5z" />
+    <path d="M8 7.5h8M8 11h5" />
+  </svg>
+);

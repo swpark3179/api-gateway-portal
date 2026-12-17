@@ -243,8 +243,66 @@ select.text-input:disabled { cursor: default; opacity: .8; }
 /* 조건이 많은 툴바(Route 목록)는 검색칸을 줄여 한 줄에 둔다 */
 .toolbar.compact .gnb-search { width: 240px; }
 
-/* API 스펙 비교 */
+/* 새 Route with Spec — 진행 순서 카드 (① Service → ② 스펙 → ③ 경로 접두사) */
 .import-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
+.step-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.step-card { padding: 20px; border: 1px solid var(--gray-200); transition: border-color 120ms, box-shadow 120ms, opacity 120ms; }
+.step-card.active { border-color: var(--purple-300); box-shadow: 0 0 0 3px var(--purple-50); }
+.step-card.locked { opacity: .6; }
+.step-no {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--gray-100); color: var(--gray-600); font: 600 12px/1 var(--font-sans); flex: none;
+}
+.step-card.active .step-no { background: var(--purple-600); color: #fff; }
+.step-card.done .step-no { background: var(--green-50, #ECFDF3); color: var(--green-700, #027A48); }
+@media (max-width: 1200px) { .step-grid { grid-template-columns: 1fr; } }
+
+/* 비교 결과 판정 카드 (전체 · 일치 · 속성 차이 · 미등록) */
+.verdict-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 20px 0 12px; }
+.verdict-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 18px; text-align: left;
+  border: 1px solid var(--gray-200); border-radius: 12px; background: #fff; cursor: pointer;
+  transition: border-color 120ms, box-shadow 120ms, background 120ms;
+}
+.verdict-card:hover { border-color: var(--gray-300); background: var(--gray-25); }
+.verdict-card .verdict-label { font: 500 12px/16px var(--font-sans); color: var(--gray-500); }
+.verdict-card .verdict-value { font: 700 26px/32px var(--font-sans); color: var(--gray-900); letter-spacing: -.01em; }
+.verdict-card.on { border-color: var(--purple-500); box-shadow: 0 0 0 3px var(--purple-50); background: #fff; }
+.verdict-card.success .verdict-value { color: var(--green-700, #027A48); }
+.verdict-card.warning .verdict-value { color: var(--yellow-700); }
+.verdict-card.info .verdict-value { color: var(--blue-700); }
+@media (max-width: 800px) { .verdict-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 권한그룹 콤보박스 — select.text-input 과 같은 모양 (화살표 · 여백 · 포커스) 안에 칩 + 입력 */
+.combo { position: relative; }
+.combo-box {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 40px; padding: 5px 38px 5px 8px;
+  border: 1px solid var(--gray-300); border-radius: 8px; background-color: #fff; cursor: text;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px 16px;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+.combo.open .combo-box, .combo-box:focus-within { border-color: var(--purple-500); box-shadow: var(--ring-primary); }
+.combo-box.changed { border-color: var(--purple-300); background-color: var(--purple-25); }
+.combo-box.readonly { background-color: var(--gray-50); background-image: none; cursor: default; padding-right: 8px; }
+.combo-box input {
+  flex: 1; min-width: 160px; height: 28px; border: 0; outline: 0; background: transparent; padding: 0 4px;
+  font: 400 13px/20px var(--font-mono); color: var(--gray-900); box-shadow: none !important;
+}
+.combo-pop {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 260px; overflow: auto;
+  padding: 4px; background: #fff; border: 1px solid var(--gray-200); border-radius: 8px;
+  box-shadow: 0 12px 16px -4px rgba(16, 24, 40, .08), 0 4px 6px -2px rgba(16, 24, 40, .03);
+}
+.combo-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 6px;
+  font: 400 13px/20px var(--font-mono); color: var(--gray-800); cursor: pointer;
+}
+.combo-opt .hint { font: 400 12px/16px var(--font-sans); color: var(--gray-500); }
+.combo-opt.active { background: var(--purple-50); color: var(--purple-700); }
+.combo-opt.create { color: var(--purple-700); font-family: var(--font-sans); }
+.combo-empty { padding: 8px 10px; font: 400 12px/18px var(--font-sans); color: var(--gray-500); }
+.combo-opt mark { background: transparent; color: var(--purple-700); font-weight: 600; }
 .drop-zone {
   border: 1.5px dashed var(--gray-300); border-radius: 10px; padding: 22px 16px; text-align: center;
   background: var(--gray-25); color: var(--gray-600); font: 400 13px/20px var(--font-sans);
@@ -291,3 +349,39 @@ select.text-input:disabled { cursor: default; opacity: .8; }
 .backup-grid .kv { grid-template-columns: 110px 1fr; }
 .backup-grid code, .card-surface p code { font: 400 12px/18px var(--font-mono); background: var(--gray-100); padding: 1px 5px; border-radius: 4px; }
 @media (max-width: 1100px) { .backup-grid { grid-template-columns: 1fr; } }
+
+/* llm-wiki 관리 */
+.wiki-layout { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.wiki-index { padding: 14px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; max-height: calc(100vh - 120px); }
+.wiki-index .gnb-search { width: 100%; }
+.wiki-type-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wiki-index-list { overflow: auto; margin: 0 -6px; padding: 0 6px; }
+.wiki-group { margin: 12px 0 4px; font: 600 11px/16px var(--font-sans); color: var(--gray-500); text-transform: uppercase; letter-spacing: .02em; }
+.wiki-row { padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.wiki-row:hover { background: var(--gray-50); }
+.wiki-row.on { background: var(--purple-50); }
+.wiki-row-title { display: flex; align-items: center; gap: 6px; font: 600 13px/20px var(--font-sans); color: var(--gray-900); }
+.wiki-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wiki-row-sub { font: 400 12px/18px var(--font-sans); color: var(--gray-500); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wiki-panel { gap: 14px; }
+.wiki-summary { font: 500 14px/22px var(--font-sans); color: var(--gray-700); padding: 10px 14px; background: var(--gray-25); border-radius: 8px; border: 1px solid var(--gray-100); }
+.wiki-meta { display: grid; gap: 4px; font: 400 13px/20px var(--font-sans); color: var(--gray-700); }
+.wiki-meta b { display: inline-block; min-width: 40px; color: var(--gray-500); font-weight: 600; margin-right: 6px; }
+.wiki-meta .md, .wiki-meta .md p { display: inline; margin: 0; }
+.wiki-body { border-top: 1px solid var(--gray-100); padding-top: 12px; }
+.wiki-preview { max-height: 480px; overflow: auto; padding: 12px 14px; border: 1px solid var(--gray-200); border-radius: 8px; background: #fff; }
+.wiki-backlinks { font: 400 13px/20px var(--font-sans); color: var(--gray-700); border-top: 1px solid var(--gray-100); padding-top: 12px; }
+.wiki-raw { border-top: 1px solid var(--gray-100); padding-top: 12px; display: grid; gap: 6px; }
+.wiki-textarea { width: 100%; min-height: 160px; resize: vertical; font: 400 12.5px/20px var(--font-mono); padding: 10px 12px; height: auto; }
+.wiki-proposal { border: 1px solid var(--gray-200); border-radius: 10px; padding: 12px 14px; background: #fff; }
+.wiki-proposal.off { opacity: .55; background: var(--gray-25); }
+.wiki-proposal-head { display: flex; align-items: center; gap: 8px; }
+.wiki-issues { margin: 8px 0 0 28px; padding-left: 16px; font: 400 12px/18px var(--font-sans); color: var(--yellow-700); }
+.wiki-issues li.err { color: var(--red-700); }
+.wiki-log { display: grid; gap: 0; }
+.wiki-log-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gray-100); }
+.wiki-log-row:last-child { border-bottom: 0; }
+.wiki-log-when { font: 400 12px/20px var(--font-mono); color: var(--gray-500); }
+.wiki-log-detail { font-size: 12.5px; color: var(--gray-600); margin-top: 4px; }
+.wiki-log-detail .md ul { margin: 0; }
+@media (max-width: 1100px) { .wiki-layout { grid-template-columns: 1fr; } .wiki-index { position: static; max-height: none; } }

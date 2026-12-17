@@ -215,6 +215,7 @@ export interface ServiceForm {
   upstreamId: string;
   specUrl: string;
   namePrefix: string;
+  pathPrefix: string;
   logKey: string;
   jwtAuth: boolean;
   personalAuth: boolean;
@@ -237,6 +238,7 @@ export const serviceAdapter: ResourceAdapter<ServiceForm> = {
       upstreamId: str(raw.upstream_id),
       specUrl: str(labels.spec_url),
       namePrefix: str(labels.name_prefix),
+      pathPrefix: str(labels.path_prefix),
       logKey: isObj(log) ? str(log.key) : "",
       jwtAuth: plugin(raw, "jwt-auth") !== undefined,
       personalAuth: plugin(raw, "shi-personal-auth") !== undefined,
@@ -251,10 +253,11 @@ export const serviceAdapter: ResourceAdapter<ServiceForm> = {
     if (changed.has("name")) setOrRemove(out, "name", form.name);
     if (changed.has("desc")) setOrRemove(out, "desc", form.desc);
     if (changed.has("upstreamId")) setOrRemove(out, "upstream_id", form.upstreamId);
-    if (changed.has("specUrl") || changed.has("namePrefix")) {
+    if (changed.has("specUrl") || changed.has("namePrefix") || changed.has("pathPrefix")) {
       const labels: JsonObject = isObj(out.labels) ? { ...out.labels } : {};
       if (changed.has("specUrl")) setOrRemove(labels, "spec_url", form.specUrl);
       if (changed.has("namePrefix")) setOrRemove(labels, "name_prefix", form.namePrefix);
+      if (changed.has("pathPrefix")) setOrRemove(labels, "path_prefix", form.pathPrefix);
       if (Object.keys(labels).length) out.labels = labels;
       else delete out.labels;
     }
@@ -281,9 +284,10 @@ export const serviceAdapter: ResourceAdapter<ServiceForm> = {
   validateForm: (form, isNew) => {
     const errors: string[] = [];
     if (isNew && form.id.trim() && !ID_RE.test(form.id.trim())) errors.push("id 는 1~64자의 영문·숫자·-·_·. 만 쓸 수 있습니다. 비워 두면 게이트웨이가 정합니다.");
-    for (const [label, v] of [["spec_url", form.specUrl], ["name 접두어", form.namePrefix]] as const) {
+    for (const [label, v] of [["spec_url", form.specUrl], ["name 접두어", form.namePrefix], ["경로 접두사", form.pathPrefix]] as const) {
       if (v.trim() && /\s/.test(v.trim())) errors.push(`${label} 에는 공백을 넣을 수 없습니다. (게이트웨이 labels 제약)`);
     }
+    if (form.pathPrefix.trim() && !form.pathPrefix.trim().startsWith("/")) errors.push("경로 접두사는 / 로 시작해야 합니다. (예: /api/v1/erp)");
     return errors;
   },
   validateJson: (v) => {

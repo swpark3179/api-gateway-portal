@@ -143,3 +143,14 @@
 .faq-panel { gap: 16px; }
 .faq-conv { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--gray-25); border-radius: 10px; border: 1px solid var(--gray-100); }
 @media (max-width: 1100px) { .split.faq { grid-template-columns: 1fr; } }
+
+/* llm-wiki 링크 [[slug|이름]] · 답변 아래 참고 표시 */
+.md-wikilink {
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 5px;
+  background: var(--purple-50); color: var(--purple-700); font: 500 0.92em/1.5 var(--font-sans); cursor: pointer;
+}
+.md-wikilink::before { content: "◆"; font-size: .7em; opacity: .6; }
+.ai-wiki { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font: 400 12px/18px var(--font-sans); color: var(--gray-500); }
+.ai-wiki .lbl { font-weight: 600; color: var(--purple-700); }
+.ai-wiki-ref { padding: 1px 8px; border-radius: 999px; background: var(--purple-25); border: 1px solid var(--purple-100); color: var(--purple-700); text-decoration: none; }
+a.ai-wiki-ref:hover { background: var(--purple-50); }

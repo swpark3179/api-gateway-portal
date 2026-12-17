@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
+import { useMe } from "../auth/AuthContext";
 import { copyText } from "../lib/clipboard";
 import { api, apiStream, ApiError } from "../lib/http";
 import type { AiContextKind, AiLookup, AiStatus, Env, FaqDetail } from "../lib/types";
@@ -19,6 +20,8 @@ interface Msg {
   context?: string;
   /** 포털 안내 (첨부 권한 없음 등) */
   notices?: string[];
+  /** 이 답변에 참고로 넣은 llm-wiki 페이지 */
+  wiki?: { slug: string; title: string }[];
   /** AI 의 조회 요청을 포털이 처리한 결과 */
   lookups?: Record<string, AiLookup>;
   /** FAQ 등록에 쓰는 서버 답변 id */
@@ -87,6 +90,8 @@ export default function AiAssistant() {
   const [faqFor, setFaqFor] = useState<number | null>(null);
   const abort = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const me = useMe();
+  const navigate = useNavigate();
 
   const screenEnv = envOf(location.pathname, location.search);
   const [env, setEnv] = useState<Env>(screenEnv);
@@ -159,6 +164,9 @@ export default function AiAssistant() {
             patchLast((m) => ({ ...m, content: m.content + String(d.text ?? "") }));
           } else if (e.event === "notice") {
             patchLast((m) => ({ ...m, notices: [...(m.notices ?? []), String(d.message ?? "")] }));
+          } else if (e.event === "wiki") {
+            const pages = Array.isArray(d.pages) ? (d.pages as { slug: string; title: string }[]) : [];
+            patchLast((m) => ({ ...m, wiki: pages }));
           } else if (e.event === "lookup") {
             const l = d as unknown as AiLookup;
             patchLast((m) => ({ ...m, lookups: { ...(m.lookups ?? {}), [lookupKey(l.kind, l.env, l.id)]: l } }));
@@ -257,7 +265,18 @@ export default function AiAssistant() {
             </button>
           </div>
 
-          <div className="ai-list" ref={listRef}>
+          <div
+            className="ai-list"
+            ref={listRef}
+            onClick={(e) => {
+              // 답변 속 [[위키 링크]] — 관리자는 llm-wiki 페이지로 이동
+              const el = (e.target as HTMLElement).closest<HTMLElement>("[data-wiki-slug]");
+              if (el && me.admin) {
+                navigate(`/admin/wiki?page=${encodeURIComponent(el.dataset.wikiSlug ?? "")}`);
+                close();
+              }
+            }}
+          >
             {msgs.length === 0 && (
               <div className="ai-empty">
                 <p>
@@ -304,6 +323,20 @@ export default function AiAssistant() {
                           </span>
                         )}
                       </div>
+                      {m.wiki && m.wiki.length > 0 && !m.error && !m.blocked && (
+                        <div className="ai-wiki" title="이 질문과 관련된 llm-wiki 페이지를 AI 에게 참고로 주었습니다">
+                          <span className="lbl">llm-wiki 참고</span>
+                          {m.wiki.map((w) =>
+                            me.admin ? (
+                              <Link key={w.slug} className="ai-wiki-ref" to={`/admin/wiki?page=${encodeURIComponent(w.slug)}`} onClick={close}>
+                                {w.title}
+                              </Link>
+                            ) : (
+                              <span key={w.slug} className="ai-wiki-ref">{w.title}</span>
+                            ),
+                          )}
+                        </div>
+                      )}
                       {!streaming && !m.error && !m.blocked && m.content && (
                         <div className="ai-tools">
                           <button className="btn sm ghost" onClick={() => void copyText(m.content).then((ok) => ok && toast("답변을 복사했습니다."))}>

@@ -159,7 +159,7 @@ class AiApiTest {
                 .contains("1001 | EP_ERP_ORDER_LIST | GET | /api/v1/erp/orders | erp-svc | 그룹 ERP,ORDER | 활성 | uri /orders")
                 .contains("전체 허용(권한 검사 없음)")
                 .doesNotContain("김철수").doesNotContain("MOCK-SECRET").doesNotContain("MOCK-UPSTREAM-TOKEN");
-        assertThat(prompt).contains("[내 권한] 개발: 없음").contains("운영: Route 등록·수정");
+        assertThat(prompt).contains("[내 권한] 개발: 없음").contains("운영: Route 수정");
 
         AiProperties small = new AiProperties(true, null, null, null, "openapi/chat/v1", "m", "기본", "", "고급", 1024, 0.4,
                 java.time.Duration.ofSeconds(10), java.time.Duration.ofSeconds(2), 1000, 600, 2);

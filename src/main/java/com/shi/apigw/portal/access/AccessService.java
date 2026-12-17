@@ -138,22 +138,38 @@ public class AccessService {
     public record ConsumerPermissions(boolean view, boolean write, boolean delete, boolean token) {
     }
 
-    /** Upstream · Service 처럼 상세조회 · 등록/수정 · 삭제 세 권한으로 나뉘는 리소스의 권한 묶음 */
-    public ResourcePermissions resourcePermissions(PortalPrincipal principal, GatewayEnv env,
-                                                   PermissionCode view, PermissionCode write, PermissionCode delete) {
+    /** 권한 중 하나라도 있으면 통과, 모두 없으면 403 (첫 권한 이름으로 안내) */
+    public void requireAny(PortalPrincipal principal, GatewayEnv env, PermissionCode... codes) {
+        for (PermissionCode c : codes) {
+            if (hasPermission(principal, c, env)) {
+                return;
+            }
+        }
+        String names = String.join("' 또는 '", java.util.Arrays.stream(codes).map(PermissionCode::label).toList());
+        throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                "'" + names + "' 권한이 없습니다. (" + env.defaultLabel() + " 서버) 포털 관리자에게 권한을 요청하세요.");
+    }
+
+    /**
+     * Route · Upstream · Service 처럼 상세조회 · 등록 · 수정 · 삭제 권한으로 나뉘는 리소스의 권한 묶음.
+     * Upstream · Service 는 등록과 수정이 같은 권한(*_WRITE)이다.
+     */
+    public ResourcePermissions resourcePermissions(PortalPrincipal principal, GatewayEnv env, PermissionCode view,
+                                                   PermissionCode create, PermissionCode write, PermissionCode delete) {
         if (principal == null) {
-            return new ResourcePermissions(false, false, false);
+            return new ResourcePermissions(false, false, false, false);
         }
         if (isAdmin(principal)) {
-            return new ResourcePermissions(true, true, true);
+            return new ResourcePermissions(true, true, true, true);
         }
         List<EffectiveGrant> grants = effective(principal.userId(), false).grants();
         java.util.function.Predicate<PermissionCode> has =
                 code -> grants.stream().anyMatch(g -> g.code() == code && g.env() == env);
-        return new ResourcePermissions(has.test(view), has.test(write), has.test(delete));
+        return new ResourcePermissions(has.test(view), has.test(create), has.test(write), has.test(delete));
     }
 
-    public record ResourcePermissions(boolean view, boolean write, boolean delete) {
+    /** @param create 새로 등록 · @param write 기존 리소스 수정 */
+    public record ResourcePermissions(boolean view, boolean create, boolean write, boolean delete) {
     }
 
     // ------------------------------------------------------------------------------------------
