@@ -12,6 +12,7 @@ import java.util.List;
  * @param inlineUpstream 인라인 {@code upstream} 이 있으면 그 노드 표시(예: 10.0.0.1:8080 외 1), 없으면 ""
  * @param specUrl        {@code labels.spec_url} — API 명세 문서 주소
  * @param namePrefix     {@code labels.name_prefix} — 이 Service 의 Route 이름 접두어 규약
+ * @param pathPrefix     {@code labels.path_prefix} — 이 Service 의 Route 경로 접두사 (새 Route with Spec 의 기본값)
  * @param logKey         {@code plugins.shi-log.key}
  * @param plugins        붙어 있는 플러그인 이름 (게이트웨이 순서)
  */
@@ -23,6 +24,7 @@ public record ServiceSummary(
         String inlineUpstream,
         String specUrl,
         String namePrefix,
+        String pathPrefix,
         String logKey,
         boolean hasJwtAuth,
         boolean hasPersonalAuth,
@@ -50,6 +52,7 @@ public record ServiceSummary(
                 inline != null && inline.isObject() ? UpstreamSummary.nodeLabel(UpstreamSummary.nodes(inline)) : "",
                 labels == null ? "" : ConsumerMapper.text(labels, "spec_url").trim(),
                 labels == null ? "" : ConsumerMapper.text(labels, "name_prefix").trim(),
+                labels == null ? "" : ConsumerMapper.text(labels, "path_prefix").trim(),
                 shiLog == null ? "" : ConsumerMapper.text(shiLog, "key"),
                 plugins != null && plugins.has("jwt-auth"),
                 plugins != null && plugins.has(ConsumerMapper.PERSONAL_AUTH_PLUGIN),

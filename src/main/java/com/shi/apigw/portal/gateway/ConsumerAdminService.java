@@ -115,6 +115,59 @@ public class ConsumerAdminService {
         return new Reissued(token, new Detail(env, username, saved, clock.instant()));
     }
 
+    /** 다른 서버(예: 운영)에 같은 username 의 Consumer 가 있는가 — 비밀값은 내보내지 않는다 */
+    public PeerStatus peerStatus(GatewayEnv peer, String username) {
+        checkUsername(username);
+        try {
+            JsonNode v = ConsumerMapper.extractOne(gateway.get(peer, path(username)).body());
+            if (v == null) {
+                return new PeerStatus(false, null);
+            }
+            JsonNode t = v.get("update_time");
+            return new PeerStatus(true, t != null && t.canConvertToLong() ? t.asLong() : null);
+        } catch (GatewayException e) {
+            if (e.kind() == Kind.NOT_FOUND) {
+                return new PeerStatus(false, null);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * 운영서버 토큰 생성: 개발 Consumer 를 같은 정보로 운영(to)에 만든다.
+     * jwt-auth.secret 과 (있으면) shi-personal-auth.secret 만 새 난수로 바꾸고 나머지(key · exp · 그룹 · labels …)는 그대로다.
+     * 운영에 이미 같은 username 이 있으면 409.
+     */
+    public void copyWithNewSecrets(GatewayEnv from, GatewayEnv to, String username, String actor) {
+        JsonNode source = fetch(from, username);
+        ObjectNode body = source.deepCopy(); // id · create_time · update_time 은 save() 가 빼고 보낸다
+        JsonNode plugins = body.get("plugins");
+        JsonNode jwt = plugins == null ? null : plugins.get("jwt-auth");
+        if (jwt == null || !jwt.isObject() || jwt.path("key").asText("").isBlank()) {
+            throw new ApiException(HttpStatus.CONFLICT, "NO_CREDENTIAL",
+                    "jwt-auth 플러그인(key)이 없는 Consumer 는 운영서버 토큰을 만들 수 없습니다.");
+        }
+        ((ObjectNode) jwt).put("secret", JwtTokens.newSecret());
+        List<String> renewed = new java.util.ArrayList<>(List.of("plugins.jwt-auth.secret"));
+        JsonNode personal = plugins.get(ConsumerMapper.PERSONAL_AUTH_PLUGIN);
+        if (personal != null && personal.isObject() && personal.has("secret")) {
+            ((ObjectNode) personal).put("secret", JwtTokens.newSecret());
+            renewed.add("plugins." + ConsumerMapper.PERSONAL_AUTH_PLUGIN + ".secret");
+        }
+        validate(body);
+        try {
+            gateway.get(to, path(username));
+            throw ApiException.conflict("운영 서버에 이미 같은 Consumer 가 있습니다: " + username);
+        } catch (GatewayException e) {
+            if (e.kind() != Kind.NOT_FOUND) {
+                throw e;
+            }
+        }
+        save(to, body);
+        audit.record(actor, "CONSUMER_PROD_CREATE", target(to, username),
+                from.key() + " 에서 복사 · 새로 만든 값: " + String.join(", ", renewed));
+    }
+
     // ------------------------------------------------------------------------------------------
 
     private JsonNode fetch(GatewayEnv env, String username) {
@@ -209,5 +262,9 @@ public class ConsumerAdminService {
     }
 
     public record Reissued(JwtTokens.Token token, Detail detail) {
+    }
+
+    /** @param updateTime 다른 서버 Consumer 의 update_time (없으면 null) */
+    public record PeerStatus(boolean exists, Long updateTime) {
     }
 }

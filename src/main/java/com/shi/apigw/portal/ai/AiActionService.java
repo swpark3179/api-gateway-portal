@@ -167,9 +167,9 @@ public class AiActionService {
         return new Parsed(action, target, env, id, label);
     }
 
-    /** 수정 = 상세조회 + 등록·수정 (기존 화면과 같은 규칙), 등록 = 등록·수정 */
+    /** 수정 = 상세조회 + 수정 (기존 화면과 같은 규칙), 등록 = 등록 (Route 는 'Route 등록', 그 밖은 등록·수정) */
     private List<Missing> missing(PortalPrincipal me, Parsed p) {
-        List<PermissionCode> need = p.action.equals("update") ? List.of(p.target.view(), p.target.write()) : List.of(p.target.write());
+        List<PermissionCode> need = p.action.equals("update") ? List.of(p.target.view(), p.target.write()) : List.of(p.target.create());
         List<Missing> out = new ArrayList<>();
         for (PermissionCode c : need) {
             if (!access.hasPermission(me, c, p.env)) {

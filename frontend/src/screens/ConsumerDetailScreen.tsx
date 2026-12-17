@@ -22,7 +22,7 @@ import {
 import { fmtEpoch, fmtIso } from "../lib/format";
 import { api, ApiError } from "../lib/http";
 import { routesForGroups, sharedGroups } from "../lib/routeAccess";
-import type { ConsumerDetail, ConsumerList, ConsumerPermissions, Env, JsonObject, JwtToken, ReissueResult, RouteList } from "../lib/types";
+import type { ConsumerDetail, ConsumerList, ConsumerPermissions, ConsumerProdStatus, Env, JsonObject, JwtToken, ReissueResult, RouteList } from "../lib/types";
 
 type Tab = "form" | "json" | "token" | "routes";
 
@@ -56,6 +56,10 @@ export default function ConsumerDetailScreen() {
   const [detail, setDetail] = useState<ConsumerDetail | null>(null);
   const [perms, setPerms] = useState<ConsumerPermissions | null>(null);
   const [groupHints, setGroupHints] = useState<string[]>([]);
+  /** 개발 Consumer 일 때 운영 서버에 같은 username 이 있는지 (운영서버 토큰 생성 버튼) */
+  const [prod, setProd] = useState<ConsumerProdStatus | null>(null);
+  const [prodError, setProdError] = useState<string | null>(null);
+  const [prodBusy, setProdBusy] = useState(false);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [form, setForm] = useState<ConsumerForm | null>(null);
   /** JSON 탭에서 직접 고친 글. null 이면 폼 결과를 그대로 따른다 */
@@ -216,6 +220,63 @@ export default function ConsumerDetailScreen() {
   const reload = () => {
     if (dirty && !window.confirm("저장하지 않은 변경을 버리고 게이트웨이에서 다시 읽을까요?")) return;
     void fetchDetail();
+    void fetchProd();
+  };
+
+  // ── 운영서버 토큰 생성 (개발 탭 상세에서만) ─────────────────
+  const devUser = env === "dev" && !isNew ? (params.username ?? "") : "";
+  const fetchProd = useCallback(async () => {
+    if (!devUser) return;
+    setProdError(null);
+    try {
+      setProd(await api<ConsumerProdStatus>(`/api/gateways/dev/consumers/${encodeURIComponent(devUser)}/prod`));
+    } catch (e) {
+      setProd(null);
+      setProdError(e instanceof ApiError ? e.message : String(e));
+    }
+  }, [devUser]);
+  useEffect(() => {
+    setProd(null);
+    void fetchProd();
+  }, [fetchProd]);
+
+  const personalSecret = (() => {
+    const pl = loaded?.raw.plugins;
+    const pa = pl && typeof pl === "object" && !Array.isArray(pl) ? (pl as JsonObject)["shi-personal-auth"] : undefined;
+    return !!pa && typeof pa === "object" && !Array.isArray(pa) && "secret" in pa;
+  })();
+  const prodBlocked = !prod
+    ? prodError ?? "운영 서버를 확인하는 중입니다."
+    : prod.exists
+      ? `운영 서버에 같은 Consumer 가 이미 있습니다.`
+      : !prod.canCreate
+        ? `운영 서버 'Consumer 등록·수정' 권한이 없습니다. 포털 관리자에게 요청하세요.`
+        : dirty
+          ? "저장하지 않은 변경이 있습니다. 저장한 내용으로 만들 수 있도록 먼저 저장하세요."
+          : null;
+
+  const createInProd = async () => {
+    if (!devUser || prodBlocked) return;
+    const msg =
+      `운영 서버에 Consumer '${devUser}' 를 만들까요?
+
+` +
+      `개발 서버와 같은 정보(key · exp · 권한그룹 · labels · 다른 플러그인)로 만들고, ` +
+      `jwt-auth secret${personalSecret ? " 과 개인 식별(shi-personal-auth) secret" : ""} 만 새 난수로 만듭니다.
+` +
+      `운영 토큰은 개발 토큰과 다르므로, 운영 상세의 'JWT 토큰' 탭에서 받아 전달해야 합니다.`;
+    if (!window.confirm(msg)) return;
+    setProdBusy(true);
+    try {
+      await api(`/api/gateways/dev/consumers/${encodeURIComponent(devUser)}/prod`, { method: "POST" });
+      toast(`운영 서버에 Consumer '${devUser}' 를 만들었습니다. (secret 새로 생성)`);
+      await fetchProd();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : String(e), "error");
+      void fetchProd();
+    } finally {
+      setProdBusy(false);
+    }
   };
 
   // ── 렌더 ──────────────────────────────────────────────────
@@ -271,12 +332,38 @@ export default function ConsumerDetailScreen() {
             )}
             {!canWrite && <span className="badge neutral">읽기 전용</span>}
             {dirty && <span className="dirty-dot">저장하지 않은 변경</span>}
+            {devUser && (
+              <span title={prodError ?? undefined}>
+                운영 서버:{" "}
+                {!prod ? (
+                  <span className="muted">{prodError ? "확인 못함" : "확인 중…"}</span>
+                ) : prod.exists ? (
+                  <>
+                    <span className="badge success">있음</span>
+                    {prod.canView && (
+                      <>
+                        {" "}
+                        <Link to={`/consumers/prod/${encodeURIComponent(devUser)}`}>운영 상세 · 토큰 보기</Link>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <span className="badge neutral">없음</span>
+                )}
+              </span>
+            )}
           </div>
         </div>
         <div className="page-actions">
           {!isNew && (
             <button className="icon-btn" title="게이트웨이에서 다시 읽기" onClick={reload}>
               <IconRefresh />
+            </button>
+          )}
+          {devUser && (
+            <button className="btn md outline" onClick={() => void createInProd()} disabled={!!prodBlocked || prodBusy || saving}
+              title={prodBlocked ?? "같은 정보로 운영 서버에 Consumer 를 만들고 secret 만 새로 만듭니다"}>
+              {prodBusy ? "운영 생성 중…" : "운영서버 토큰 생성"}
             </button>
           )}
           {!isNew && perms?.delete && (

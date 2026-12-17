@@ -101,6 +101,38 @@ public class OasCompareService {
                 List.copyOf(rows), new Counts(rows.size(), same, diff, unregistered));
     }
 
+    /**
+     * 새 Route 가 받을 경로 × 메서드 중 이 Service 에 이미 등록된 것 (새 Route with Spec 신규 등록 검사).
+     * 비교와 같은 규칙으로 찾는다: 정규화한 경로가 같거나, 끝이 * 인 Route 의 접두에 걸리고, 메서드를 받는 Route.
+     *
+     * @param uris    새 Route 의 uri · uris
+     * @param methods 새 Route 의 methods (비었으면 모든 메서드 — 같은 경로의 Route 가 하나라도 있으면 등록된 것으로 본다)
+     * @return "GET /path → Route id(name)" 형식의 설명 목록 (없으면 빈 목록)
+     */
+    public List<String> findRegistered(GatewayEnv env, String serviceId, List<String> uris, List<String> methods) {
+        List<Candidate> candidates = routes.list(env, true).items().stream()
+                .filter(r -> serviceId.equals(r.serviceId()))
+                .map(Candidate::of)
+                .toList();
+        List<String> out = new ArrayList<>();
+        for (String uri : uris) {
+            String norm = OasRules.normalize(uri).norm();
+            for (Candidate c : candidates) {
+                boolean pathHit = c.norms.stream().anyMatch(n -> n.matches(norm));
+                if (!pathHit) {
+                    continue;
+                }
+                boolean methodHit = methods == null || methods.isEmpty()
+                        || methods.stream().anyMatch(m -> c.accepts(m.trim().toUpperCase(Locale.ROOT)));
+                if (methodHit) {
+                    RouteSummary r = c.summary;
+                    out.add(uri + " → Route " + r.id() + (r.name() == null || r.name().isBlank() ? "" : " (" + r.name() + ")"));
+                }
+            }
+        }
+        return out;
+    }
+
     private static Draft draft(OasOp op, String prefix, String servicePrefix, List<Candidate> candidates) {
         String method = op.method() == null ? "" : op.method().trim().toUpperCase(Locale.ROOT);
         String fullPath = OasRules.joinPath(prefix, op.path());
@@ -214,9 +246,10 @@ public class OasCompareService {
                              Attrs spec, RouteRef route) {
     }
 
-    public record ServiceInfo(String id, String name, String namePrefix, String specUrl) {
+    /** @param pathPrefix labels.path_prefix — 경로 접두사 기본값 (비었으면 화면이 스펙의 servers[0].url 경로를 쓴다) */
+    public record ServiceInfo(String id, String name, String namePrefix, String pathPrefix, String specUrl) {
         public static ServiceInfo of(ServiceSummary s) {
-            return new ServiceInfo(s.id(), nz(s.name()), nz(s.namePrefix()), nz(s.specUrl()));
+            return new ServiceInfo(s.id(), nz(s.name()), nz(s.namePrefix()), nz(s.pathPrefix()), nz(s.specUrl()));
         }
     }
 

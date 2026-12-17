@@ -98,11 +98,11 @@ class AiActionApiTest {
     }
 
     @Test
-    @DisplayName("권한이 없으면 오류 대신 필요한 권한을 안내한다 (수정 = 상세조회 + 등록·수정)")
+    @DisplayName("권한이 없으면 오류 대신 필요한 권한을 안내한다 (수정 = 상세조회 + Route 수정)")
     void deniedPreviewIsFriendly() throws Exception {
         JsonNode p = body(call(PREVIEW, userWith("act.nobody"), ADD_ERP).andExpect(status().isOk()));
         assertThat(p.path("allowed").asBoolean()).isFalse();
-        assertThat(p.path("message").asText()).contains("'개발 Route 상세조회', '개발 Route 등록·수정' 권한이 없어")
+        assertThat(p.path("message").asText()).contains("'개발 Route 상세조회', '개발 Route 수정' 권한이 없어")
                 .contains("포털 관리자에게 권한을 요청하세요");
         assertThat(p.path("missing")).hasSize(2);
         assertThat(p.path("after").isNull()).isTrue();
@@ -141,7 +141,7 @@ class AiActionApiTest {
 
         users.setPermissions(who.id(), List.of(dev(PermissionCode.ROUTE_VIEW)), "mock.user");
         call(APPLY, who, req).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("'개발 Route 등록·수정' 권한이 없어")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("'개발 Route 수정' 권한이 없어")));
 
         users.setPermissions(who.id(), List.of(dev(PermissionCode.ROUTE_VIEW), dev(PermissionCode.ROUTE_WRITE)), "mock.user");
         JsonNode raw = gateway.get(GatewayEnv.DEV, "routes/1301").body().path("value");
@@ -176,10 +176,16 @@ class AiActionApiTest {
     @Test
     @DisplayName("등록: Route 는 그대로, Consumer 는 secret 을 서버가 만든다 (모델이 쓴 secret 은 버림, 응답에도 없음)")
     void create() throws Exception {
-        Who who = userWith("act.creator", dev(PermissionCode.ROUTE_WRITE), dev(PermissionCode.CONSUMER_WRITE));
         Map<String, Object> route = Map.of("action", "create", "kind", "route", "env", "dev", "summary", "송장",
                 "resource", Map.of("name", "EP_ERP_INVOICE", "uri", "/api/v1/erp/invoices", "methods", List.of("GET"),
                         "service_id", "erp-svc", "status", 1));
+        // Route 등록은 'Route 등록' 권한 — 'Route 수정' 만으로는 안 된다
+        Who editorOnly = userWith("act.editor.only", dev(PermissionCode.ROUTE_WRITE));
+        JsonNode denied = body(call(PREVIEW, editorOnly, route).andExpect(status().isOk()));
+        assertThat(denied.path("allowed").asBoolean()).isFalse();
+        assertThat(denied.path("message").asText()).contains("'개발 Route 등록' 권한이 없어");
+
+        Who who = userWith("act.creator", dev(PermissionCode.ROUTE_CREATE), dev(PermissionCode.CONSUMER_WRITE));
         JsonNode p = body(call(PREVIEW, who, route).andExpect(status().isOk()));
         assertThat(p.path("allowed").asBoolean()).isTrue();
         assertThat(p.path("errors")).isEmpty();

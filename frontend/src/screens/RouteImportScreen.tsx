@@ -50,13 +50,16 @@ export function prefillFromSpec(row: OasRow, serviceId: string): Partial<RouteFo
       : s.rewrite
         ? { rewriteMode: "uri", rewriteUri: s.rewrite }
         : { rewriteMode: "none" };
-  return { name: s.name, uri: s.uri, desc: s.desc, methods: [row.method], serviceId, enabled: true, authMode: "groups", groups: [], ...rewrite };
+  // 권한그룹은 넣지 않는다 — 새 Route 화면의 기본값(개발: shiitpart)을 따른다
+  return { name: s.name, uri: s.uri, desc: s.desc, methods: [row.method], serviceId, enabled: true, authMode: "groups", ...rewrite };
 }
 
 /**
- * API 스펙 비교 — OpenAPI 3 문서를 읽어 Service 의 Route 와 비교한다 (기존 매니저의 API 스펙 Import).
+ * 새 Route with Spec — OpenAPI 3 문서를 읽어 Service 의 Route 와 비교한다 (기존 매니저의 API 스펙 Import).
+ *  - 진행 순서: ① Service 선택 → ② 스펙 불러오기(파일 · spec_url) → ③ 경로 접두사(Service 의 path_prefix 가 기본값) → 결과
+ *  - 결과는 '미등록' 카드가 기본이다.
  *  - 미등록 행 → 새 Route 화면(스펙 값으로 채움), 속성 차이 행 → 바꿀 항목을 골라 저장, 일치 행 → Route 상세
- *  - 비교는 OAS_IMPORT, 등록·수정은 Route 등록·수정 권한이 필요하다
+ *  - 비교는 OAS_IMPORT 또는 OAS_ROUTE_CREATE. 등록은 'Route 등록'(또는 미등록 API 만 'OAS_ROUTE_CREATE'), 수정은 'Route 수정'.
  */
 export default function RouteImportScreen() {
   const navigate = useNavigate();
@@ -73,7 +76,7 @@ export default function RouteImportScreen() {
   const [result, setResult] = useState<OasCompareResult | null>(null);
   const [busy, setBusy] = useState<"" | "parse" | "compare">("");
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("UNREGISTERED");
   const [q, setQ] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [diffRow, setDiffRow] = useState<OasRow | null>(null);
@@ -140,8 +143,9 @@ export default function RouteImportScreen() {
     try {
       const p = await api<OasParseResponse>(`/api/gateways/${env}/oas/parse`, { method: "POST", body: { serviceId, ...body } });
       setParsed(p);
-      setPrefix(p.doc.serverPrefix);
-      setFilter("all");
+      // 경로 접두사: Service 의 path_prefix 가 먼저, 없으면 스펙의 servers[0].url 경로
+      setPrefix(service?.pathPrefix || p.doc.serverPrefix);
+      setFilter("UNREGISTERED");
       setDiffRow(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
@@ -161,7 +165,13 @@ export default function RouteImportScreen() {
 
   const changeEnv = (e: Env) => setParams(e === "dev" ? {} : { env: e }, { replace: true });
   const changeService = (id: string) => {
+    if (id === serviceId) return;
     setServiceId(id);
+    // 스펙은 Service 에 딸린 것이므로 Service 를 바꾸면 처음부터 다시 불러온다
+    setParsed(null);
+    setResult(null);
+    setPrefix("");
+    setError(null);
     const next: Record<string, string> = {};
     if (env !== "dev") next.env = env;
     if (id) next.service = id;
@@ -170,14 +180,24 @@ export default function RouteImportScreen() {
 
   const returnTo = `/routes/import?${new URLSearchParams({ ...(env !== "dev" ? { env } : {}), ...(serviceId ? { service: serviceId } : {}) })}`;
 
+  const canRegister = !!ctx && (ctx.routes.create || ctx.canSpecCreate);
+
   const openRow = (row: OasRow) => {
     if (!ctx) return;
     if (row.verdict === "UNREGISTERED") {
-      if (!ctx.routes.write) {
-        toast("'Route 등록·수정' 권한이 없어 등록할 수 없습니다.", "error");
+      if (!canRegister) {
+        toast("'Route 등록' 또는 '새 Route with Spec 신규 등록' 권한이 없어 등록할 수 없습니다.", "error");
         return;
       }
-      navigate(`/routes/${env}/new`, { state: { prefill: prefillFromSpec(row, serviceId), returnTo, returnLabel: "API 스펙 비교" } });
+      navigate(`/routes/${env}/new`, {
+        state: {
+          prefill: prefillFromSpec(row, serviceId),
+          returnTo,
+          returnLabel: "새 Route with Spec",
+          // 'Route 등록' 권한이 없으면 신규 등록 전용 API 로 보낸다 (이미 등록된 경로면 서버가 막는다)
+          createPath: ctx.routes.create ? undefined : `/api/gateways/${env}/oas/routes`,
+        },
+      });
     } else if (!ctx.routes.view) {
       toast("'Route 상세조회' 권한이 없어 열 수 없습니다.", "error");
     } else if (row.verdict === "DIFF") {
@@ -206,6 +226,15 @@ export default function RouteImportScreen() {
     );
   }
 
+  const step: 1 | 2 | 3 = !serviceId ? 1 : !parsed ? 2 : 3;
+  const prefixFrom =
+    service?.pathPrefix && prefix === service.pathPrefix
+      ? "Service 의 path_prefix"
+      : parsed && prefix === parsed.doc.serverPrefix
+        ? "스펙의 servers[0].url"
+        : "직접 입력";
+  const stepCls = (n: number) => "step-card card-surface" + (step === n ? " active" : step > n ? " done" : " locked");
+
   return (
     <div className="main-inner wide">
       <div className="detail-head">
@@ -213,11 +242,11 @@ export default function RouteImportScreen() {
           <div className="crumb">
             <a onClick={() => navigate("/routes" + (env === "dev" ? "" : `?env=${env}`))}>Route 목록</a>
             <span className="muted">/</span>
-            <span>API 스펙 비교</span>
+            <span>새 Route with Spec</span>
           </div>
-          <h1 style={{ fontFamily: "var(--font-sans)" }}>API 스펙 비교</h1>
+          <h1 style={{ fontFamily: "var(--font-sans)" }}>새 Route with Spec</h1>
           <div className="sub">
-            OpenAPI 3 스펙의 API(경로 × 메서드)를 선택한 Service 의 Route 와 비교합니다. 미등록 API 는 스펙 값으로 새 Route 를 만들고, 속성이 다른 Route 는 바꿀 항목만 골라 저장합니다.
+            Service 를 고르고 OpenAPI 3 스펙을 불러오면, 스펙의 API(경로 × 메서드)를 그 Service 의 Route 와 비교합니다. 미등록 API 는 스펙 값으로 새 Route 를 만들고, 속성이 다른 Route 는 바꿀 항목만 골라 저장합니다.
           </div>
         </div>
       </div>
@@ -226,7 +255,7 @@ export default function RouteImportScreen() {
 
       {!ctx && <Loading />}
       {ctx && !ctx.canImport && (
-        <Empty title="API 스펙 비교 권한이 없습니다." message={`포털 관리자에게 '${ctx.label}' 서버의 'API 스펙 비교' 권한을 요청하세요.`} />
+        <Empty title="새 Route with Spec 권한이 없습니다." message={`포털 관리자에게 '${ctx.label}' 서버의 '새 Route with Spec' 또는 '새 Route with Spec 신규 등록' 권한을 요청하세요.`} />
       )}
 
       {ctx?.canImport && diffRow && result && (
@@ -245,34 +274,64 @@ export default function RouteImportScreen() {
 
       {ctx?.canImport && !diffRow && (
         <>
-          <div className="import-grid">
-            <div className="card-surface" style={{ padding: 20 }}>
-              <h3 className="card-title">1. 스펙 불러오기</h3>
+          <div className="step-grid">
+            {/* ① Service */}
+            <div className={stepCls(1)}>
+              <h3 className="card-title">
+                <span className="step-no">{step > 1 ? "✓" : "1"}</span>Service 선택
+              </h3>
+              <select className="text-input mono" value={serviceId} onChange={(e) => changeService(e.target.value)} aria-label="Service">
+                <option value="">(Service 선택)</option>
+                {ctx.services.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.id}
+                    {s.name ? ` · ${s.name}` : ""}
+                  </option>
+                ))}
+              </select>
+              <div className="field-hint">
+                이 Service 에 묶인 Route(service_id)하고만 비교합니다.
+                {service && (
+                  <>
+                    <br />
+                    이름 접두어 <b style={{ fontFamily: "var(--font-mono)" }}>{service.namePrefix || "(없음 — 경로 접두사로 만듦)"}</b>
+                    <br />
+                    경로 접두사 <b style={{ fontFamily: "var(--font-mono)" }}>{service.pathPrefix || "(없음 — 스펙 servers 로 채움)"}</b>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* ② 스펙 */}
+            <div className={stepCls(2)}>
+              <h3 className="card-title">
+                <span className="step-no">{step > 2 ? "✓" : "2"}</span>스펙 불러오기
+              </h3>
               <div
                 className={"drop-zone" + (dragOver ? " over" : "")}
                 onDragOver={(e) => {
                   e.preventDefault();
-                  setDragOver(true);
+                  if (serviceId) setDragOver(true);
                 }}
                 onDragLeave={() => setDragOver(false)}
                 onDrop={(e) => {
                   e.preventDefault();
                   setDragOver(false);
-                  void readFile(e.dataTransfer.files[0]);
+                  if (serviceId) void readFile(e.dataTransfer.files[0]);
                 }}
               >
-                <div>YAML · JSON 스펙 파일을 끌어다 놓거나</div>
+                <div>{serviceId ? "YAML · JSON 스펙 파일을 끌어다 놓거나" : "먼저 Service 를 고르세요."}</div>
                 <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 10, flexWrap: "wrap" }}>
-                  <button className="btn sm outline" onClick={() => fileRef.current?.click()} disabled={busy !== ""}>
+                  <button className="btn sm outline" onClick={() => fileRef.current?.click()} disabled={!serviceId || busy !== ""}>
                     파일 선택
                   </button>
                   <button
                     className="btn sm outline"
                     onClick={() => void parse({})}
-                    disabled={busy !== "" || !service?.specUrl}
-                    title={service?.specUrl ? service.specUrl : "선택한 Service 에 spec_url(labels.spec_url)이 없습니다"}
+                    disabled={!serviceId || busy !== "" || !service?.specUrl}
+                    title={!serviceId ? "먼저 Service 를 고르세요" : service?.specUrl ? service.specUrl : "선택한 Service 에 spec_url(labels.spec_url)이 없습니다"}
                   >
-                    Service 의 spec_url 에서 불러오기
+                    spec_url 에서 불러오기
                   </button>
                 </div>
                 <input ref={fileRef} type="file" accept=".yaml,.yml,.json" style={{ display: "none" }}
@@ -294,44 +353,22 @@ export default function RouteImportScreen() {
               )}
             </div>
 
-            <div className="card-surface" style={{ padding: 20 }}>
-              <h3 className="card-title">2. 비교 조건</h3>
-              <div className="form-grid">
-                <div>
-                  <label className="field-label">
-                    Service<span className="req">*</span>
-                  </label>
-                  <select className="text-input mono" value={serviceId} onChange={(e) => changeService(e.target.value)}>
-                    <option value="">(Service 선택)</option>
-                    {ctx.services.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.id}
-                        {s.name ? ` · ${s.name}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="field-hint">
-                    이 Service 에 묶인 Route(service_id)하고만 비교합니다.
-                    {service && (
-                      <>
-                        <br />
-                        이름 접두어 <b style={{ fontFamily: "var(--font-mono)" }}>{service.namePrefix || "(없음 — 경로 접두사로 만듦)"}</b>
-                        {service.specUrl && (
-                          <>
-                            {" "}· spec_url <span style={{ fontFamily: "var(--font-mono)", overflowWrap: "anywhere" }}>{service.specUrl}</span>
-                          </>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <label className="field-label">경로 접두사</label>
-                  <input className="text-input mono" value={prefix} placeholder="/api/v1/erp" onChange={(e) => setPrefix(e.target.value)} />
-                  <div className="field-hint">
-                    Route uri = 접두사 + 스펙 경로. 스펙의 servers[0].url 경로로 채워지며, 고치면 다시 비교합니다. proxy-rewrite 는 접두사를 떼고 백엔드로 보냅니다.
-                  </div>
-                </div>
+            {/* ③ 경로 접두사 */}
+            <div className={stepCls(3)}>
+              <h3 className="card-title">
+                <span className="step-no">3</span>경로 접두사
+              </h3>
+              <input className="text-input mono" value={prefix} placeholder={parsed ? "/api/v1/erp (비우면 접두사 없음)" : "스펙을 불러오면 채워집니다"}
+                disabled={!parsed} onChange={(e) => setPrefix(e.target.value)} aria-label="경로 접두사" />
+              <div className="field-hint">
+                {parsed && <><span className="badge neutral">{prefixFrom}</span>{" "}</>}
+                Route uri = 접두사 + 스펙 경로. Service 의 path_prefix 가 기본값이고(없으면 스펙 servers[0].url 경로), 고치면 다시 비교합니다. proxy-rewrite 는 접두사를 떼고 백엔드로 보냅니다.
+                {parsed && service?.pathPrefix && prefix !== service.pathPrefix && (
+                  <>
+                    {" "}
+                    <a onClick={() => setPrefix(service.pathPrefix)}>Service 값({service.pathPrefix})으로 되돌리기</a>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -347,26 +384,29 @@ export default function RouteImportScreen() {
             </div>
           ))}
 
-          {!parsed && !error && <Empty title="스펙을 불러오세요." message="스펙 파일을 올리거나, spec_url 이 있는 Service 를 고른 뒤 'spec_url 에서 불러오기' 를 누르세요." />}
-          {parsed && !serviceId && <Empty title="비교할 Service 를 고르세요." />}
+          {!serviceId && !error && <Empty title="① 비교할 Service 를 고르세요." message="Service 를 고르면 스펙을 불러올 수 있습니다." />}
+          {serviceId && !parsed && !error && <Empty title="② 스펙을 불러오세요." message="스펙 파일을 올리거나, Service 에 spec_url 이 있으면 'spec_url 에서 불러오기' 를 누르세요." />}
           {parsed && serviceId && !result && busy === "compare" && <Loading message="Route 와 비교하는 중…" />}
 
           {result && (
             <>
-              <div className="toolbar compact" style={{ flexWrap: "wrap", marginTop: 16 }}>
-                <SearchBox value={q} onChange={setQ} placeholder="path · operationId · summary · Route 이름" />
+              <div className="verdict-cards">
                 {(
                   [
-                    ["all", `전체 (${result.counts.total})`],
-                    ["SAME", `일치 (${result.counts.same})`],
-                    ["DIFF", `속성 차이 (${result.counts.diff})`],
-                    ["UNREGISTERED", `미등록 (${result.counts.unregistered})`],
-                  ] as [Filter, string][]
-                ).map(([k, label]) => (
-                  <span key={k} className={"chip" + (filter === k ? " on" : "")} onClick={() => setFilter(k)}>
-                    {label}
-                  </span>
+                    ["all", "전체", result.counts.total, "neutral"],
+                    ["SAME", "일치", result.counts.same, "success"],
+                    ["DIFF", "속성 차이", result.counts.diff, "warning"],
+                    ["UNREGISTERED", "미등록", result.counts.unregistered, "info"],
+                  ] as [Filter, string, number, string][]
+                ).map(([k, label, n, tone]) => (
+                  <button key={k} className={"verdict-card " + tone + (filter === k ? " on" : "")} onClick={() => setFilter(k)} aria-pressed={filter === k}>
+                    <span className="verdict-label">{label}</span>
+                    <span className="verdict-value">{n}</span>
+                  </button>
                 ))}
+              </div>
+              <div className="toolbar compact" style={{ flexWrap: "wrap" }}>
+                <SearchBox value={q} onChange={setQ} placeholder="path · operationId · summary · Route 이름" />
                 <div className="meta" style={{ marginLeft: "auto" }}>
                   {busy === "compare" ? "비교 중…" : `Service '${result.service.id}' 의 Route ${result.routeCount}개와 비교 · Route 조회 ${fmtIso(result.routesFetchedAt, true)}`}
                 </div>
@@ -378,9 +418,16 @@ export default function RouteImportScreen() {
                   </Notice>
                 </div>
               )}
-              {!ctx.routes.write && (
+              {!canRegister && !ctx.routes.write && (
                 <div style={{ marginBottom: 12 }}>
-                  <Notice kind="info">'Route 등록·수정' 권한이 없어 비교만 할 수 있습니다.</Notice>
+                  <Notice kind="info">'Route 등록' · 'Route 수정' 권한이 없어 비교만 할 수 있습니다.</Notice>
+                </div>
+              )}
+              {ctx.canSpecCreate && !ctx.routes.create && (
+                <div style={{ marginBottom: 12 }}>
+                  <Notice kind="info">
+                    '새 Route with Spec 신규 등록' 권한으로 <b>미등록</b> API 만 새 Route 로 등록할 수 있습니다.{!ctx.routes.write && " 속성 차이를 고치려면 'Route 수정' 권한이 필요합니다."}
+                  </Notice>
                 </div>
               )}
               <div className="table-scroll">
@@ -405,7 +452,7 @@ export default function RouteImportScreen() {
                     {rows.length === 0 && (
                       <tr>
                         <td colSpan={5}>
-                          <Empty message="조건에 맞는 API 가 없습니다." />
+                          <Empty message={filter === "UNREGISTERED" && !q ? "미등록 API 가 없습니다. 스펙의 API 가 모두 Route 로 등록되어 있습니다." : "조건에 맞는 API 가 없습니다."} />
                         </td>
                       </tr>
                     )}

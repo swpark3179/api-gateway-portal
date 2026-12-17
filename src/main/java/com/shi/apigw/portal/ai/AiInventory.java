@@ -62,7 +62,7 @@ public class AiInventory {
                     AiInventory::consumerLine);
             section(sb, budget, "Route", "id | name | methods | uri | service_id | 권한 | status | proxy-rewrite", () -> routes.list(env, false),
                     AiInventory::routeLine);
-            section(sb, budget, "Service", "id | name | upstream | name_prefix | spec_url | jwt-auth", () -> services.list(env, false),
+            section(sb, budget, "Service", "id | name | upstream | name_prefix | path_prefix | spec_url | jwt-auth", () -> services.list(env, false),
                     AiInventory::serviceLine);
             section(sb, budget, "Upstream", "id | name | nodes | 헬스체크", () -> upstreams.list(env, false),
                     AiInventory::upstreamLine);
@@ -118,7 +118,7 @@ public class AiInventory {
     static String serviceLine(ServiceSummary s) {
         return String.join(" | ", s.id(), cell(s.name()),
                 !dash(s.upstreamId()).equals("-") ? s.upstreamId() : s.inlineUpstream().isEmpty() ? "-" : "인라인 " + s.inlineUpstream(),
-                dash(s.namePrefix()), dash(s.specUrl()), s.hasJwtAuth() ? "Y" : "N");
+                dash(s.namePrefix()), dash(s.pathPrefix()), dash(s.specUrl()), s.hasJwtAuth() ? "Y" : "N");
     }
 
     static String upstreamLine(UpstreamSummary u) {

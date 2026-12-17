@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  * <pre>
  *   GET    ""        목록        로그인 사용자 누구나 (+ 내 권한)
  *   GET    "/{id}"   상세조회    *_VIEW    → 게이트웨이 원본
- *   POST   ""        등록        *_WRITE   {resource}           (id 가 없으면 게이트웨이가 정한다)
+ *   POST   ""        등록        create    {resource}           (id 가 없으면 게이트웨이가 정한다) — Route 는 ROUTE_CREATE
  *   PUT    "/{id}"   수정        *_WRITE   {resource, baseUpdateTime}
  *   DELETE "/{id}"   삭제        *_DELETE
  * </pre>
@@ -68,7 +68,7 @@ public abstract class ResourceController<T> {
     public DetailResponse create(@PathVariable("env") String env, @RequestBody SaveRequest body,
                                  @AuthenticationPrincipal PortalPrincipal me) {
         GatewayEnv e = GatewayEnv.parse(env);
-        access.require(me, kind.write(), e);
+        access.require(me, kind.create(), e);
         return response(service.create(kind, e, body == null ? null : body.resource(), me.loginId()), me);
     }
 
@@ -91,7 +91,7 @@ public abstract class ResourceController<T> {
     }
 
     protected ResourcePermissions perms(PortalPrincipal me, GatewayEnv env) {
-        return access.resourcePermissions(me, env, kind.view(), kind.write(), kind.delete());
+        return access.resourcePermissions(me, env, kind.view(), kind.create(), kind.write(), kind.delete());
     }
 
     private DetailResponse response(ResourceAdminService.Detail d, PortalPrincipal me) {

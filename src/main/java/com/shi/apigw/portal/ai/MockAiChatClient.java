@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
  *   질문에 "권한그룹 추가" → 개발 Route 1301 수정 제안 (allowed_groups 에 ERP 추가)
  *   질문에 "등록"          → 개발 Route 신규 등록 제안
  *   그 밖                 → 답변 양식 견본 (표 · 코드 · 강조 상자 · 배지 · 점검표)
+ *   llm-wiki 수집 요청    → 원문 첫 줄을 인용한 source 페이지 + concept 페이지 제안(JSON)
  * </pre>
  */
 @Component
@@ -24,6 +25,10 @@ public class MockAiChatClient implements AiChatClient {
     public String stream(ChatRequest request, Listener listener) {
         List<String> contents = request.contents();
         String last = contents.get(contents.size() - 1);
+        if (request.systemPrompt() != null && request.systemPrompt().startsWith("[llm-wiki 수집]")) {
+            listener.onDelta(wikiIngest(last));
+            return "stop";
+        }
         String question = last.startsWith("[포털 조회 결과]") && contents.size() >= 3 ? contents.get(contents.size() - 3) : last;
         if (question.contains("오류")) {
             throw new AiException("ERROR", "(mock) AI 호출 실패를 흉내 냈습니다.");
@@ -74,6 +79,45 @@ public class MockAiChatClient implements AiChatClient {
                 + "| :dev[개발] Route `1301` | " + (results.contains("개발 Route '1301': 조회함") ? ":ok[조회함]" : ":warn[조회 못함]") + " |\n"
                 + "| :prod[운영] Route `1001` | " + (results.contains("운영 Route '1001': 조회함") ? ":ok[조회함]" : ":warn[권한 필요]") + " |\n\n"
                 + (denied ? "> [!NOTE]\n> 일부 설정은 권한이 없어 보지 못했습니다. 필요하면 포털 관리자에게 상세조회 권한을 요청하세요.\n" : "");
+    }
+
+    /** llm-wiki 수집 제안 견본 — 원문 첫 줄(실제 글자)을 인용해 서버의 인용 검사를 통과한다 */
+    static String wikiIngest(String user) {
+        int a = user.indexOf("-----\n");
+        int b = user.lastIndexOf("\n-----");
+        String raw = a >= 0 && b > a ? user.substring(a + 6, b) : user;
+        String first = raw.lines().map(String::strip).filter(l -> !l.isEmpty() && !l.startsWith("#")).findFirst().orElse("내용 없음");
+        if (first.length() > 80) {
+            first = first.substring(0, 80);
+        }
+        String title = user.lines().filter(l -> l.startsWith("- 제목: ")).map(l -> l.substring(6).strip()).findFirst().orElse("원문");
+        String date = user.lines().filter(l -> l.startsWith("- 날짜(source_date): ")).map(l -> l.substring(18).strip())
+                .filter(d -> d.matches("\\d{4}-\\d{2}-\\d{2}")).findFirst().orElse("2026-01-01");
+        String tag = Integer.toHexString(raw.hashCode() & 0xfffffff);
+        String src = "src-" + date + "-mock-" + tag;
+        String concept = "mock-knowledge-" + tag;
+        com.fasterxml.jackson.databind.ObjectMapper m = new com.fasterxml.jackson.databind.ObjectMapper();
+        com.fasterxml.jackson.databind.node.ObjectNode root = m.createObjectNode();
+        root.put("classification", "new");
+        root.put("report", "(mock) 원문에서 source 1개와 concept 1개를 제안합니다.");
+        var pages = root.putArray("pages");
+        var s = pages.addObject();
+        s.put("op", "create").put("slug", src).put("type", "source").put("title", title)
+                .put("summary", "(mock) " + title + " 요약").put("status", "draft");
+        s.put("body", "(mock) 원문 '" + title + "' 의 요약입니다.\n\n### 핵심 주장\n- 첫 문장 — \"" + first.replace("\"", "'")
+                + "\"\n\n### 언급된 대상\n- [[" + concept + "]]\n\n### 기존 지식과의 관계\n- new: 새 지식");
+        var c = pages.addObject();
+        c.put("op", "create").put("slug", concept).put("type", "concept").put("title", title + " — 핵심 개념")
+                .put("summary", "(mock) " + title + " 에서 뽑은 개념").put("status", "draft");
+        c.putArray("sources").add(src);
+        c.put("body", "### 정의\n" + first + "[^1]\n\n### 핵심 내용\n- mock 제안입니다. 실제 FabriX 에서는 원문 내용으로 채워집니다.\n\n"
+                + "### 관련\n- [[" + src + "]]\n\n[^1]: [[" + src + "]] — \"" + first.replace("\"", "'") + "\"");
+        root.putArray("notes").add("(mock) 실제 AI 를 부르지 않았습니다.");
+        try {
+            return "```json\n" + m.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n```";
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** 답변 양식 견본 */

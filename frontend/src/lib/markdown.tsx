@@ -19,12 +19,17 @@ export function Markdown({ text, renderAction }: MarkdownProps) {
   return <div className="md">{blocks(text, renderAction)}</div>;
 }
 
-const CALLOUT: Record<string, { label: string; icon: string }> = {
+const CALLOUT: Record<string, { label: string; icon: string; cls?: string }> = {
   NOTE: { label: "참고", icon: "i" },
   TIP: { label: "팁", icon: "✓" },
   WARNING: { label: "주의", icon: "!" },
   CAUTION: { label: "위험", icon: "!" },
   IMPORTANT: { label: "중요", icon: "★" },
+  // llm-wiki 상태 상자 (개정 · 충돌 · 미확인 · 미정)
+  SUPERSEDED: { label: "이전 값 (대체됨)", icon: "↺", cls: "note" },
+  CONTESTED: { label: "출처 간 충돌", icon: "!", cls: "warning" },
+  UNCONFIRMED: { label: "미확인", icon: "?", cls: "note" },
+  TODO: { label: "미정", icon: "…", cls: "tip" },
 };
 
 const LIST_RE = /^\s*([-*+]|\d+[.)])\s+/;
@@ -142,12 +147,12 @@ function blocks(text: string, renderAction?: MarkdownProps["renderAction"]): Rea
     if (/^\s*>/.test(line)) {
       const quote: string[] = [];
       while (i < lines.length && /^\s*>/.test(lines[i])) quote.push(lines[i++].replace(/^\s*>\s?/, ""));
-      const kind = quote[0]?.match(/^\[!(NOTE|TIP|WARNING|CAUTION|IMPORTANT)\]\s*(.*)$/i);
+      const kind = quote[0]?.match(/^\[!(NOTE|TIP|WARNING|CAUTION|IMPORTANT|SUPERSEDED|CONTESTED|UNCONFIRMED|TODO)\][-+]?\s*(.*)$/i);
       if (kind) {
         const c = kind[1].toUpperCase();
         const rest = [kind[2], ...quote.slice(1)].filter((s) => s.trim() !== "");
         out.push(
-          <div key={k()} className={`md-callout ${c.toLowerCase()}`} role="note">
+          <div key={k()} className={`md-callout ${CALLOUT[c].cls ?? c.toLowerCase()}`} role="note">
             <div className="md-callout-title">
               <span className="ic" aria-hidden>{CALLOUT[c].icon}</span>
               {CALLOUT[c].label}
@@ -198,10 +203,10 @@ function cells(line: string): string[] {
 
 const BADGE: Record<string, string> = { ok: "success", warn: "warning", err: "error", info: "info", dev: "info", prod: "warning" };
 
-/** 인라인: `코드` · **굵게** · ==형광== · :배지[글] · [링크](http…) */
+/** 인라인: `코드` · **굵게** · ==형광== · :배지[글] · [링크](http…) · [[위키 slug|이름]] */
 export function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(==[^=\n]+==)|(:(ok|warn|err|info|dev|prod)\[([^\]\n]{1,40})\])|(\[[^\]]+\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\))/g;
+  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(==[^=\n]+==)|(:(ok|warn|err|info|dev|prod)\[([^\]\n]{1,40})\])|(\[[^\]]+\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\))|(\[\[([^[\]|#\n]+)(?:#[^[\]|\n]*)?(?:\|([^[\]\n]*))?\]\])/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let key = 0;
@@ -223,6 +228,14 @@ export function inline(text: string): ReactNode[] {
         <a key={key++} href={href} target={href.startsWith("/") ? undefined : "_blank"} rel="noopener noreferrer">
           {label}
         </a>,
+      );
+    } else if (m[9]) {
+      // llm-wiki 링크 — 화면(위키 관리 · AI 창)이 data-wiki-slug 로 눌림을 처리한다
+      const slug = m[10].trim();
+      out.push(
+        <span key={key++} className="md-wikilink" data-wiki-slug={slug} title={`llm-wiki: ${slug}`}>
+          {(m[11] ?? "").trim() || slug}
+        </span>,
       );
     }
     last = m.index + m[0].length;

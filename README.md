@@ -10,8 +10,8 @@
 | Knox SSO 로그인 (다른 로그인 수단 없음) — **사용자 목록에 등록된 사람만** | 등록된 사용자 · 설정 관리자 |
 | 개발/운영 게이트웨이 Consumer 목록 조회 (인증 정보 제외) | 로그인한 전체 사용자 |
 | 개발/운영 게이트웨이 Route 목록 조회 (플러그인 원본 제외, Service 별 필터) | 로그인한 전체 사용자 |
-| Route 상세 (폼 편집 · 원본 JSON) / 등록·수정 / 삭제 | Route 상세조회 / 등록·수정 / 삭제 권한 |
-| API 스펙 비교 — OpenAPI 3 파일(또는 Service 의 spec_url)과 Route 비교 → 등록·수정 | API 스펙 비교 권한 (+ 등록·수정은 Route 등록·수정 권한) |
+| Route 상세 (폼 편집 · 원본 JSON) / 등록 / 수정 / 삭제 — 개발 서버 새 Route 는 권한그룹 `shiitpart` 기본 포함 | Route 상세조회 / 등록 / 수정 / 삭제 권한 |
+| 새 Route with Spec — Service → 스펙(파일 · spec_url) → 경로 접두사 순으로 Route 와 비교 → 등록·수정 | 새 Route with Spec 권한 (+ 등록은 Route 등록, 수정은 Route 수정) 또는 '신규 등록' 권한 (미등록 API 만 등록) |
 | AI (Samsung FabriX) — 등록 정보를 보고 답하기 · 상황별 안내 · 상세 조회 · 수정/등록 제안 → 확인 후 저장 (삭제 없음) | 로그인한 전체 사용자 (조회 · 저장은 그때마다 그 기능의 권한 확인) |
 | AI FAQ — 마음에 든 AI 대화를 FAQ 로 등록 (질문자 정보 가림) · FAQ 화면 | 등록 · 조회는 누구나, 수정 · 삭제는 관리자 |
 | Service · Upstream 목록 조회, Upstream 헬스 상태 조회 (Control API) | 로그인한 전체 사용자 |
@@ -20,6 +20,8 @@
 | Consumer 등록 · 수정 | 등록·수정 권한 |
 | Consumer 삭제 | 삭제 권한 |
 | 토큰 재발급 (jwt-auth secret 교체 → 기존 토큰 무효) | 토큰 재발급 권한 |
+| 운영서버 토큰 생성 — 개발 Consumer 를 같은 정보로 운영에 등록, secret(jwt-auth · 개인 식별)만 새로 | 개발 상세조회 + 운영 등록·수정 권한 |
+| llm-wiki — 원문을 AI 가 읽어 지식 페이지로 쌓고(제안 → 검토 → 저장), 직접 편집 · 점검 · 기록. AI 답변이 관련 페이지를 참고 | 관리자 (AI 참고는 모든 질문에 자동) |
 | 내 권한 확인 | 로그인한 전체 사용자 |
 | 사용자 등록·삭제, 역할그룹 생성·멤버 지정, 권한 부여 (기능 × 개발/운영) | 관리자 |
 | DB 백업 (지금 백업 · 매일 자동 · 업그레이드 직전 자동, 목록 · 받기 · 삭제) / 복원은 서버의 `restore.sh` | 관리자 |
@@ -83,14 +85,16 @@
     - 개인식별
   - proxy-rewrite의 headers·host, 정규식의 둘째 이후 쌍처럼 폼에 없는 설정은 그대로 둡니다.
 
-### API 스펙 비교 (Route 목록 → 'API 스펙 비교')
+### 새 Route with Spec (Route 목록 → '새 Route with Spec')
 
-기존 매니저의 API 스펙 Import 와 같은 규칙입니다.
+기존 매니저의 API 스펙 Import 와 같은 규칙입니다. 화면은 진행 순서대로 ① Service → ② 스펙 → ③ 경로 접두사 카드이고, 결과는 '미등록' 카드가 기본입니다.
 
+0. **Service 선택**: 먼저 고릅니다. 바꾸면 불러온 스펙을 지웁니다.
 1. **스펙 불러오기**: OpenAPI 3.x YAML/JSON 파일을 올리거나(8 MiB 까지), 선택한 Service 의 `labels.spec_url` 에서 받습니다.
    - Swagger 2.0 은 거절합니다. 스키마 검증은 하지 않으므로 3.1 문서나 조금 틀린 문서도 읽힙니다. `$ref` 로 다른 파일을 가리키는 경로는 건너뛰고 알려 줍니다.
    - spec_url 은 서버가 받아 옵니다 (http/https, 프록시 없음, 인증 헤더 없음).
-2. **비교 조건**: Service(필수)와 경로 접두사. 접두사는 스펙 `servers[0].url` 의 경로로 채워지며 고치면 다시 비교합니다.
+2. **경로 접두사**: Service 의 `labels.path_prefix`(Service 상세에서 입력)가 기본값이고, 없으면 스펙 `servers[0].url` 의 경로입니다. 고치면 다시 비교합니다.
+   - 'Route 등록' 권한이 없어도 '새 Route with Spec 신규 등록' 권한이 있으면 미등록 행에서만 새 Route 를 저장할 수 있습니다 (`POST /oas/routes` — 이미 등록된 경로 × 메서드면 409).
 3. **결과**: API(경로 × 메서드)마다 `일치` / `속성 차이` / `미등록`.
    - 선택한 Service 에 묶인 Route(service_id)하고만 비교합니다. 경로는 대소문자를 구분하고, 경로가 같아도 메서드가 다르면 미등록입니다. methods 가 없는 Route 는 모든 메서드를 받습니다.
    - 끝이 `*` 인 Route 는 접두 일치로 걸리며, 정확히 같은 경로가 우선입니다 ('와일드카드 일치' 표시).
@@ -192,7 +196,8 @@ src/main/java/com/shi/apigw/portal/
   sso/       Knox SSO 복호화 (sso-login에서 가져옴), mock/ = 가짜 Knox Agent
   auth/      Spring Security(세션 + CSRF 쿠키), 로그인 API, 설정 관리자
   gateway/   APISIX Admin API 호출, Consumer 목록·상세·저장·삭제·토큰, 검증
-  oas/       API 스펙 비교 (OpenAPI 읽기, 경로 → Route 변환 규칙, Route 비교, spec_url 받기)
+  oas/       새 Route with Spec (OpenAPI 읽기, 경로 → Route 변환 규칙, Route 비교, spec_url 받기, 신규 등록 전용 API)
+  wiki/      llm-wiki (페이지 · 원문 · 기록, BM25 검색, AI 수집 제안, 점검, AI 답변 참고)
   ai/        AI (FabriX Chat API 클라이언트, mock, SSE, 등록 정보 · 조회 루프 · 제안 미리보기/저장 · 삭제 차단)
   faq/       AI FAQ (등록 · 가림 · 목록 · 관리자 수정/삭제)
   access/    사용자·역할그룹·권한·변경 이력 (JPA + Flyway)
@@ -475,7 +480,10 @@ docker run -d --name api-gateway-portal -p 8080:8080 --network <apisix 네트워
 | 로그인 흐름 | 실제 서버 + mock Agent 로 로그인 → 조회 → 로그아웃 |
 | 로그인 제한 | EPID 로 등록한 사람만 로그인(안내 문구에 EPID), Knox ID 가 같아도 EPID 가 다르면 차단, 예전 Knox ID 등록 행에 EPID 채움, EPID·Knox ID 관리자, 삭제하면 다음 로그인부터 차단 |
 | API 스펙 변환·읽기 | uri · regex_uri · 이름 · 정규화 규칙 (매니저 예시와 같은 결과), YAML/JSON, servers 접두사, Swagger 2.0·깨진 문서 거절 |
-| API 스펙 비교 API | OAS_IMPORT 권한(환경별), 이름 차이 · 와일드카드 · 메서드 다름 → 미등록 · 이름 중복, 다른 Service 는 비교 안 함, 등록 후 재비교 일치 |
+| 새 Route with Spec API | OAS_IMPORT 권한(환경별), 이름 차이 · 와일드카드 · 메서드 다름 → 미등록 · 이름 중복, 다른 Service 는 비교 안 함, 등록 후 재비교 일치, **신규 등록 전용 권한(미등록만 등록 · 등록된 경로 409 · Route API 직접 등록 403)**, path_prefix |
+| Route 등록 · 수정 분리 | 'Route 등록' 만 → 수정 403, 'Route 수정' 만 → 등록 403, AI 등록 제안도 'Route 등록', V5 마이그레이션(ROUTE_WRITE → ROUTE_CREATE 복사) |
+| 운영서버 토큰 생성 | key · exp · 그룹 · labels 같음, jwt-auth · 개인 식별 secret 새로, 응답 · 이력에 비밀값 없음, 이미 있으면 409, 개발 상세조회 + 운영 등록·수정 |
+| llm-wiki | 링크 · 각주 · 인용 대조(… 조각), 한국어 bigram BM25, 점검 규칙, 관리자만, CRUD · 동시 수정 409, mock AI 수집 제안 → 저장(원문 연결 · 중복 원문 409), **AI 답변 참고(관련 있으면 넣고 없으면 그대로, 검색 실패해도 답변)** |
 | FabriX 클라이언트 | 로컬 HTTP 서버로: 헤더(Bearer 보정, Authorization 없음), isStream, THINK 분리, [DONE] 없는 종료, 200 안의 ERROR · FILTER_INVALID, 401 안내 |
 | AI API | 상태, SSE 스트림, 첨부 권한이 없으면 notice, **첨부의 secret · key · Authorization 이 *** 로 가려지는지**, 등록 정보 · 내 권한 프롬프트(담당자 · 비밀값 없음, 길이 제한), 조회 루프(ok · denied), 질문 · 답변의 삭제 구문 차단, 대화 검사 |
 | AI 제안 API | 권한 없음 안내(200), 미리보기 → 저장 → 반영 · AI_ACTION 이력, 저장 직전 권한 재확인(403) · 동시 수정(409), 비밀값 · *** patch 거절, 삭제 action 거절, Consumer 등록 secret 서버 생성 |
@@ -506,9 +514,13 @@ docker run -d --name api-gateway-portal -p 8080:8080 --network <apisix 네트워
 | `PUT /api/gateways/{env}/consumers/{username}` | 등록·수정 | `{consumer, baseUpdateTime}` 수정 |
 | `DELETE /api/gateways/{env}/consumers/{username}` | 삭제 | 삭제 |
 | `POST /api/gateways/{env}/consumers/{username}/token` | 토큰 재발급 | `{baseUpdateTime}` secret 교체 후 새 토큰 |
-| `GET /api/gateways/{env}/oas` | 로그인 | API 스펙 비교 화면 준비: 내 권한 + Service 목록(spec_url · name_prefix) |
-| `POST /api/gateways/{env}/oas/parse` | API 스펙 비교 | `{spec, fileName}` 올린 문서, 또는 `{serviceId}` 의 spec_url → API 목록 |
-| `POST /api/gateways/{env}/oas/compare` | API 스펙 비교 | `{serviceId, prefix, ops}` → API 별 판정과 제안 값 |
+| `GET /api/gateways/dev/consumers/{username}/prod` | 개발 상세조회 | 운영에 같은 username 이 있는지 · 내 운영 권한 (비밀값 없음) |
+| `POST /api/gateways/dev/consumers/{username}/prod` | 개발 상세조회 + 운영 등록·수정 | 운영서버 토큰 생성 (secret 만 새로, 이미 있으면 409) |
+| `GET /api/gateways/{env}/oas` | 로그인 | 새 Route with Spec 화면 준비: 내 권한 + Service 목록(spec_url · name_prefix · path_prefix) |
+| `POST /api/gateways/{env}/oas/parse` | 새 Route with Spec 또는 신규 등록 | `{spec, fileName}` 올린 문서, 또는 `{serviceId}` 의 spec_url → API 목록 |
+| `POST /api/gateways/{env}/oas/compare` | 새 Route with Spec 또는 신규 등록 | `{serviceId, prefix, ops}` → API 별 판정과 제안 값 |
+| `POST /api/gateways/{env}/oas/routes` | 신규 등록 또는 Route 등록 | `{resource}` 미등록 API 만 새 Route 로 (등록된 경로 × 메서드면 409) |
+| `/api/admin/wiki/**` | 관리자 | llm-wiki 페이지 CRUD · 검색 · `ingest/preview`(AI 제안) · `ingest/apply` · lint · log · raw |
 | `GET /api/ai/status` | 로그인 | AI 설정 여부 · 모델 |
 | `POST /api/ai/chat` | 로그인 (첨부 · 조회는 상세조회) | `{messages, model, env, context?}` → `text/event-stream` (context · notice · thinking · delta · lookup · blocked · done{messageId} · error) |
 | `POST /api/ai/actions/preview` | 로그인 (권한 없으면 `allowed:false` 안내) | AI 제안 `{action: update\|create, kind, env, id?, patch?\|resource?}` → 바뀌는 항목 · 가린 전후 값 · 검증 오류 |
@@ -544,7 +556,7 @@ docker run -d --name api-gateway-portal -p 8080:8080 --network <apisix 네트워
 | 분류 | 권한 | 적용 |
 |---|---|---|
 | Consumer | 상세조회, 등록·수정, 삭제, 토큰 재발급 | **적용됨** |
-| Route | 상세조회, 등록·수정, 삭제, API 스펙 비교 (목록은 누구나) | **적용됨** |
+| Route | 상세조회, 등록, 수정, 삭제, 새 Route with Spec, 새 Route with Spec 신규 등록 (목록은 누구나) | **적용됨** |
 | Service | 상세조회, 등록·수정, 삭제 (목록은 누구나) | **적용됨** |
 | Upstream | 상세조회(헬스 상태 포함), 등록·수정, 삭제 (목록·전체 헬스 상태는 누구나) | **적용됨** |
 | 기타 | Admin 키 발급 | 미적용 |
@@ -553,6 +565,7 @@ docker run -d --name api-gateway-portal -p 8080:8080 --network <apisix 네트워
 - DB에는 코드 문자열(`CONSUMER_VIEW` 등)로 저장합니다. 그래서 기존 코드 이름은 바꾸지 말고, 필요하면 새 코드를 추가하세요.
 - 이전 버전의 `CONSUMER_CREDENTIAL`(인증정보) 부여 내역은 V2 마이그레이션에서 `CONSUMER_TOKEN`(토큰 재발급)으로 옮겼습니다.
 - 상세조회(`CONSUMER_VIEW`)는 새로 생긴 권한이라 따로 부여해야 합니다.
+- Route 등록(`ROUTE_CREATE`)은 V5 마이그레이션에서 기존 `ROUTE_WRITE`(이제 'Route 수정') 보유자에게 함께 부여했습니다 — 필요 없는 쪽은 관리자가 빼세요.
 
 ## 서버에 배포할 때 확인할 것
 

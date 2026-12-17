@@ -16,7 +16,8 @@
         },
         "labels": {
           "spec_url": "http://erp.internal/v3/api-docs",
-          "name_prefix": "EP_ERP_"
+          "name_prefix": "EP_ERP_",
+          "path_prefix": "/api/v1/erp"
         },
         "create_time": 1767225600,
         "update_time": 1778803200
